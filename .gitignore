@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Testing / coverage
+.coverage
+coverage.xml
+htmlcov/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Data - confirm exact policy with client later
+data/raw/
+data/processed/
+
+# Models / generated outputs
+checkpoints/
+models/
+outputs/
+runs/
+
+# Experiment tracking
+wandb/
+mlruns/
+
+# Logs
+*.log
+logs/
