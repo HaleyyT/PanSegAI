@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
 
 # Virtual environments
 .venv/
@@ -17,6 +20,9 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
+# Local tool caches
+.cache/
+
 # Testing / coverage
 .coverage
 coverage.xml
@@ -28,19 +34,52 @@ htmlcov/
 *.pem
 *.key
 
-# Data - confirm exact policy with client later
+# Medical imaging data and derived datasets
+# Keep small metadata, manifests, and documentation tracked; do not commit scans,
+# labels, or preprocessed dataset copies.
 data/raw/
 data/processed/
+data/interim/
+data/external/
+datasets/
+dataset/
+AMOS*/
+Task07_Pancreas/
+*.nii
+*.nii.gz
+*.dcm
+*.dicom
+*.mha
+*.mhd
+*.nrrd
+
+# nnU-Net generated dataset and training directories
+nnUNet_raw/
+nnUNet_preprocessed/
+nnUNet_results/
+nnUNet_raw_data_base/
+nnUNet_cropped_data/
+nnUNet_trained_models/
 
 # Models / generated outputs
 checkpoints/
 models/
 outputs/
 runs/
+lightning_logs/
+predictions/
+segmentations/
+inference_outputs/
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.engine
 
 # Experiment tracking
 wandb/
 mlruns/
+tensorboard/
 
 # Logs
 *.log
