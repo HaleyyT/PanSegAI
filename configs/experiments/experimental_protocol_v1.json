@@ -1,0 +1,10 @@
+{
+  "protocol_version": "pansegai_experimental_protocol_v1", "status": "READY_FOR_APPROVAL",
+  "primary_target": {"version": "pansegai_whole_pancreas_v1", "status": "PENDING", "raw_labels_modified": false},
+  "development_dataset": {"name": "MSD_Task07", "modality": "CT", "role": "DEVELOPMENT_AND_LOCKED_INTERNAL_TEST"},
+  "external_test_dataset": {"name": "AMOS", "modality": "CT", "role": "CONDITIONAL_LOCKED_EXTERNAL_TEST", "performance_used_for_development": false},
+  "mri_policy": "SEPARATE_MODALITY_EXPERIMENT", "split_policy": {"unit": "case", "slice_level_allowed": false, "reference": "EXP-02", "status": "PROVISIONAL_NOT_FROZEN"},
+  "duplicate_policy": {"group_id": "MSD_DUP_001", "required_before_freeze": true, "approved_primary_policy": null}, "evaluation_version": "evaluation_v1",
+  "model_selection": {"primary": "development_cv_dice", "secondary": ["hd95_mm", "fold_consistency", "failure_behaviour"]},
+  "locked_test_policy": {"used_for_development": false, "ct_to_mri_claim": "MODALITY_SHIFT", "multicentre_claim_requires_site_provenance": true}
+}
