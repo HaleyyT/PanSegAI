@@ -84,3 +84,5 @@ tensorboard/
 # Logs
 *.log
 logs/
+
+docs/private
