@@ -17,6 +17,10 @@ MAPPING = {0: 0, 1: 1}
 PROVENANCE = {"model_name": "test", "model_version": "v1", "prediction_run_id": "run", "target_mapping_version": "PENDING", "split_version": "provisional", "evaluation_version": "evaluation_v1", "checkpoint_id": "", "git_commit": ""}
 
 
+# ---------------------------------------------------------------------------
+# EVAL-01 implementation verification: metrics, error handling, provenance,
+# audit linkage, and deterministic behaviour of the shared evaluator.
+# ---------------------------------------------------------------------------
 def save(path, data, affine=np.eye(4)):
     nib.save(nib.Nifti1Image(np.asarray(data, dtype=np.uint8), affine), path)
 

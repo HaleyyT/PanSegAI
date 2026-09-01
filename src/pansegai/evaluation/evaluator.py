@@ -1,4 +1,8 @@
-"""Shared model-independent, patient-level NIfTI segmentation evaluator."""
+"""Shared model-independent, patient-level NIfTI segmentation evaluator.
+
+EVAL-01 implementation: canonical case accounting, Dice/HD95-mm evaluation,
+provenance capture, and reproducible result artefacts for PanSegAI experiments.
+"""
 from __future__ import annotations
 
 import csv
@@ -18,6 +22,9 @@ from .statistics import bootstrap_ci, distribution_summary
 FAILURE_STATUSES = {"MISSING_PREDICTION", "MISSING_REFERENCE", "GEOMETRY_MISMATCH", "INVALID_LABEL", "METRIC_ERROR"}
 
 
+# ---------------------------------------------------------------------------
+# EVAL-01: input contracts and safety checks
+# ---------------------------------------------------------------------------
 def load_json(path: str | Path) -> dict[str, Any]:
     return json.loads(Path(path).read_text())
 
@@ -77,6 +84,9 @@ def _empty_status(prediction: np.ndarray, reference: np.ndarray) -> tuple[str, s
     return "SUCCESS", "", dice_per_case(prediction, reference), float("nan")
 
 
+# ---------------------------------------------------------------------------
+# EVAL-01: per-case scoring and complete expected-case accounting
+# ---------------------------------------------------------------------------
 def evaluate_case(row: dict[str, Any], *, predictions_dir: Path, references_dir: Path, mapping: dict[int, int], affine_tolerance: float, provenance: dict[str, str]) -> dict[str, Any]:
     """Evaluate one expected case, returning an accounting row even on failure."""
     result = {"case_id": str(row["case_id"]), "dataset": row.get("dataset", ""), "domain": row.get("domain", ""), "modality": row.get("modality", ""), **provenance,
@@ -129,6 +139,9 @@ def summarise_results(results: Iterable[dict[str, Any]], *, bootstrap_resamples:
     return {"expected_case_count": len(expected), "extra_prediction_count": len(rows)-len(expected), "groups": summary, "bootstrap": {"resamples": bootstrap_resamples, "seed": bootstrap_seed, "confidence_level": confidence_level}}
 
 
+# ---------------------------------------------------------------------------
+# EVAL-01: canonical outputs, provenance, and audit-metadata linkage
+# ---------------------------------------------------------------------------
 def write_evaluation_run(results: Iterable[dict[str, Any]], output_dir: str | Path, *, provenance: dict[str, str], bootstrap_resamples: int = 2000, bootstrap_seed: int = 20260831, confidence_level: float = 0.95) -> None:
     """Write canonical result, summary, report, and provenance artifacts."""
     rows = [dict(row) for row in results]; output = Path(output_dir); output.mkdir(parents=True, exist_ok=True)
