@@ -7,6 +7,9 @@ from pathlib import Path
 from pansegai.data.splits import DEFAULT_SEED, audit_records_from_csv, build_provisional_manifest, write_manifest
 
 
+# ---------------------------------------------------------------------------
+# EXP-02A: reproducible CLI generation of the PROVISIONAL MSD CT manifest
+# ---------------------------------------------------------------------------
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)

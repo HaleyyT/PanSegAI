@@ -18,6 +18,9 @@ MSD_DATASET, MSD_DOMAIN, MSD_MODALITY = "MSD_Task07", "MSKCC", "CT"
 DEFAULT_SEED = 20260826
 
 
+# ---------------------------------------------------------------------------
+# EXP-02A: audit-record validation, duplicate grouping, and stratification
+# ---------------------------------------------------------------------------
 def _number(value: Any, field: str, case_id: str) -> float:
     try:
         return float(value)
@@ -66,6 +69,9 @@ def _groups_and_strata(rows: list[dict[str, Any]]) -> tuple[dict[str, list[dict[
     return dict(groups), strata
 
 
+# ---------------------------------------------------------------------------
+# EXP-02A: deterministic locked-test allocation and development CV assignment
+# ---------------------------------------------------------------------------
 def _best_subset(units: Iterable[str], groups: dict[str, list[dict[str, Any]]], target: int, seed: int) -> set[str]:
     """Select whole units with a case count as close as possible to ``target``."""
     reachable: dict[int, tuple[str, ...]] = {0: ()}
@@ -122,6 +128,9 @@ def _assign_development_folds(groups: dict[str, list[dict[str, Any]]], strata: d
     return result
 
 
+# ---------------------------------------------------------------------------
+# EXP-02A: provisional-manifest generation and leakage-safe validation
+# ---------------------------------------------------------------------------
 def build_provisional_manifest(records: Iterable[dict[str, Any]], *, seed: int = DEFAULT_SEED, locked_test_fraction: float = 0.2, development_folds: int = 3, target_mapping_version: str = "UNAPPROVED") -> list[dict[str, str]]:
     """Build a 20%-locked-test, three-fold-development MSD CT manifest.
 
@@ -198,6 +207,9 @@ def audit_records_from_csv(path: str | Path) -> list[dict[str, str]]:
     } for row in source]
 
 
+# ---------------------------------------------------------------------------
+# EXP-02A: balance diagnostics and canonical manifest artefacts
+# ---------------------------------------------------------------------------
 def manifest_diagnostics(manifest: Iterable[dict[str, Any]], *, development_folds: int = 3) -> dict[str, Any]:
     rows = [dict(row) for row in manifest]; validate_provisional_manifest(rows, development_folds=development_folds)
     duplicates: dict[str, list[str]] = defaultdict(list)

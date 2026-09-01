@@ -32,6 +32,9 @@ FLAG_INFO = {
 }
 
 
+# ---------------------------------------------------------------------------
+# DATA-02: generate reviewer-owned QC material without making clinical verdicts
+# ---------------------------------------------------------------------------
 def write_markdown(data: dict, counts: Counter[str]) -> str:
     total = len(data["cases"])
     potential_blockers = counts["duplicate_image_content_hash"] + counts["duplicate_mask_content_hash"]

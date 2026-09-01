@@ -21,6 +21,9 @@ from scipy.ndimage import label as connected_components
 from audit_msd_task07 import case_id, geometry_issues, nifti_paths, pair_cases, sha256, spacing_from_affine, summary
 
 
+# ---------------------------------------------------------------------------
+# DATA-04: explicit-label, read-only AMOS audit; no label semantics are guessed
+# ---------------------------------------------------------------------------
 def audit(root: Path, output: Path, images_dir: str, labels_dir: str, pancreas_label: int) -> int:
     root = root.resolve(); images_path, labels_path = root / images_dir, root / labels_dir
     if not root.exists() or not images_path.is_dir() or not labels_path.is_dir():

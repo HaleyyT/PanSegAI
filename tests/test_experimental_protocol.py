@@ -2,6 +2,10 @@ import json
 from pathlib import Path
 from pansegai.experiments.protocol import validate_protocol
 
+
+# ---------------------------------------------------------------------------
+# EXP-01 verification: protocol approval and external-evaluation safeguards
+# ---------------------------------------------------------------------------
 def load(): return json.loads(Path("configs/experiments/experimental_protocol_v1.json").read_text())
 def test_pending_config_is_coherent(): assert validate_protocol(load()) == []
 def test_frozen_requires_target_and_duplicate_policy():

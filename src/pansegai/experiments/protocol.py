@@ -1,5 +1,9 @@
-"""Small guards against claiming an unapproved protocol is frozen."""
+"""EXP-01 guards against claiming an unapproved protocol or split is frozen."""
 
+
+# ---------------------------------------------------------------------------
+# EXP-01: protocol approval gates and scientifically valid role constraints
+# ---------------------------------------------------------------------------
 def validate_protocol(config: dict) -> list[str]:
     issues = []
     target, split = config.get("primary_target", {}), config.get("split_policy", {})

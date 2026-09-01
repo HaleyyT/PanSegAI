@@ -13,6 +13,10 @@ from pansegai.data.splits import (
 from pansegai.evaluation.generalisation import dice_per_case, hd95_mm, performance_deterioration
 
 
+# ---------------------------------------------------------------------------
+# DATA-01 and EXP-02A verification: audit integrity, duplicate grouping,
+# morphology fields, physical metrics, and leakage-safe provisional splitting.
+# ---------------------------------------------------------------------------
 def image(shape=(2, 3, 4), affine=None):
     return nib.Nifti1Image(np.zeros(shape, dtype=np.int16), np.eye(4) if affine is None else affine)
 

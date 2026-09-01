@@ -32,6 +32,9 @@ PERCENTILES = (0.5, 1, 5, 50, 95, 99, 99.5)
 HIGH_ANISOTROPY_THRESHOLD = 3.0
 
 
+# ---------------------------------------------------------------------------
+# DATA-01: read-only Task07 inventory, integrity, and morphology primitives
+# ---------------------------------------------------------------------------
 def case_id(path: str | Path) -> str:
     """Return a NIfTI stem, handling the compound .nii.gz extension."""
     name = Path(path).name
