@@ -83,7 +83,12 @@ tensorboard/
 # Logs
 *.log
 logs/
+
+# R / RStudio
 .Rproj.user
 .Rproj
 COMP3888_TH10_03_P35.Rproj
 .Rhistory
+
+# Private project documents
+docs/private
