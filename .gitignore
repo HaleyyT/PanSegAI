@@ -84,3 +84,7 @@ tensorboard/
 # Logs
 *.log
 logs/
+.Rproj.user
+.Rproj
+COMP3888_TH10_03_P35.Rproj
+.Rhistory
