@@ -1,0 +1,8 @@
+{
+  "evaluation_version": "evaluation_v1",
+  "metrics": {"dice": true, "hd95_mm": true, "nsd": false, "nsd_tolerance_mm": null},
+  "target_mapping_version": "PENDING",
+  "geometry": {"require_matching_shape": true, "require_matching_affine": true, "require_valid_spacing": true, "affine_tolerance": 1e-5},
+  "statistics": {"bootstrap_enabled": true, "bootstrap_resamples": 2000, "bootstrap_seed": 20260831, "confidence_level": 0.95},
+  "empty_mask_policy": {"both_empty": {"dice": 1.0, "hd95_mm": 0.0, "status": "BOTH_EMPTY"}, "empty_prediction": {"dice": 0.0, "hd95_mm": null, "status": "EMPTY_PREDICTION"}, "empty_reference": {"dice": 0.0, "hd95_mm": null, "status": "EMPTY_REFERENCE"}}
+}
