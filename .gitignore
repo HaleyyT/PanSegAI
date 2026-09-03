@@ -40,7 +40,6 @@ htmlcov/
 data/raw/
 data/processed/
 data/interim/
-data/external/
 datasets/
 dataset/
 AMOS*/
