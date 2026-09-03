@@ -1,0 +1,8 @@
+{
+  "status": "PROPOSED — requires team/client approval before use",
+  "targets": {
+    "msd_task07_multiclass": {"0": 0, "1": 1, "2": 2},
+    "msd_task07_whole_pancreas_binary": {"0": 0, "1": 1, "2": 1}
+  },
+  "raw_data_policy": "Mappings are applied only when creating derived training data; raw NIfTI masks are never changed."
+}
