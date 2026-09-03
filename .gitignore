@@ -42,7 +42,7 @@ data/processed/
 data/interim/
 datasets/
 dataset/
-AMOS*/
+
 Task07_Pancreas/
 *.nii
 *.nii.gz
