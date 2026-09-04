@@ -40,10 +40,9 @@ htmlcov/
 data/raw/
 data/processed/
 data/interim/
-data/external/
 datasets/
 dataset/
-AMOS*/
+
 Task07_Pancreas/
 *.nii
 *.nii.gz
@@ -85,4 +84,11 @@ tensorboard/
 *.log
 logs/
 
+# R / RStudio
+.Rproj.user
+.Rproj
+COMP3888_TH10_03_P35.Rproj
+.Rhistory
+
+# Private project documents
 docs/private
