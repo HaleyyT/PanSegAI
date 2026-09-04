@@ -7,6 +7,8 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
+from pansegai.evaluation.geometry import validate_nifti_geometry
+
 
 def load_ct_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
     """Read a real-valued 3D NIfTI image with valid spatial geometry.
@@ -103,3 +105,34 @@ def validate_output_paths(input_path: Path, output_path: Path, *, overwrite: boo
                 raise ValueError(f"Output exists; use --overwrite to replace it: {target}")
 
     return output, metadata
+
+
+def normalise_binary_mask(prediction: nib.Nifti1Image | nib.Nifti2Image, reference: nib.Nifti1Image | nib.Nifti2Image,) -> nib.Nifti1Image | nib.Nifti2Image:
+    """Validate and materialise a binary mask on the reference grid."""
+    validate_nifti_geometry(prediction, reference)
+
+    try:
+        data = np.asanyarray(prediction.dataobj)
+
+    except Exception as exc:
+        raise ValueError(f"Could not read prediction voxels: {exc}") from exc
+
+    if data.dtype.kind not in "biuf":
+        raise ValueError("Prediction voxels must contain real numeric values.")
+
+    if not np.isfinite(data).all():
+        raise ValueError("Prediction mask must contain only finite values.")
+
+    labels = np.unique(data)
+
+    if not np.isin(labels, [0, 1]).all():
+        raise ValueError("Prediction must be binary with labels 0 and 1; " f"got {labels[:10].tolist()}.")
+
+    binary = np.asarray(data, dtype=np.uint8).copy()
+    mask = reference.__class__(binary, reference.affine.copy(),)
+
+    spatial_unit, time_unit = reference.header.get_xyzt_units()
+    mask.header.set_xyzt_units(spatial_unit, time_unit)
+
+    validate_nifti_geometry(mask, reference)
+    return mask

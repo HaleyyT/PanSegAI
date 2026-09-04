@@ -6,7 +6,7 @@ import nibabel as nib
 import numpy as np
 import pytest
 
-from pansegai.inference.io import load_ct_image, validate_output_paths
+from pansegai.inference.io import load_ct_image, normalise_binary_mask, validate_output_paths
 
 
 @pytest.fixture
@@ -131,3 +131,37 @@ def test_overwrite_cannot_replace_input(ct_path: Path, tmp_path: Path, alias: st
 def test_rejects_invalid_output_paths(ct_path: Path, tmp_path: Path, filename: str, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         validate_output_paths(ct_path, tmp_path / filename)
+
+
+def test_normalise_binary_mask_on_reference_grid(ct_path: Path) -> None:
+    reference = load_ct_image(ct_path)
+    data = np.zeros(reference.shape, dtype=np.float32)
+    data[1, 2, 3] = 1.0
+    prediction = nib.Nifti1Image(data, reference.affine)
+
+    mask = normalise_binary_mask(prediction, reference)
+
+    assert (mask.shape == reference.shape)
+    assert (mask.get_data_dtype() == np.dtype(np.uint8))
+    assert isinstance(mask.dataobj, np.ndarray)
+    np.testing.assert_allclose(mask.affine, reference.affine)
+    np.testing.assert_array_equal(np.unique(np.asanyarray(mask.dataobj)), np.array([0, 1], dtype=np.uint8),)
+
+
+@pytest.mark.parametrize(("value", "message"), [(-1.0, "binary"), (0.5, "binary"), (np.nan, "finite"),],)
+def test_rejects_invalid_prediction_labels(ct_path: Path, value: float, message: str,) -> None:
+    reference = load_ct_image(ct_path)
+    data = np.zeros(reference.shape, dtype=np.float32)
+    data[0, 0, 0] = value
+    prediction = nib.Nifti1Image(data, reference.affine)
+
+    with pytest.raises(ValueError, match=message):
+        normalise_binary_mask(prediction, reference)
+
+
+def test_rejects_prediction_on_different_grid(ct_path: Path) -> None:
+    reference = load_ct_image(ct_path)
+    prediction = nib.Nifti1Image(np.zeros((2, 2, 2), dtype=np.uint8), reference.affine,)
+
+    with pytest.raises(ValueError, match="Shape mismatch"):
+        normalise_binary_mask(prediction, reference)

@@ -17,6 +17,9 @@ dependencies = [
     "scipy>=1.12",
 ]
 
+[project.scripts]
+pansegai = "pansegai.cli.main:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
