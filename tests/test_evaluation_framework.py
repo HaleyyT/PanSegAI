@@ -7,9 +7,10 @@ import pytest
 
 from pansegai.evaluation.comparison import paired_comparison
 from pansegai.evaluation.evaluator import (
-    _validate_geometry, evaluate_manifest, join_audit_metadata, summarise_results, write_evaluation_run,
+    OOFValidationError, _validate_geometry, aggregate_oof_results, evaluate_manifest, join_audit_metadata, summarise_results, write_evaluation_run,
 )
 from pansegai.evaluation.generalisation import dice_per_case, hd95_mm
+from pansegai.evaluation.metrics import false_positive_volume_mm3
 from pansegai.evaluation.statistics import bootstrap_ci, distribution_summary
 
 
@@ -77,6 +78,58 @@ def test_affine_invalid_labels_and_one_empty_are_not_silently_repaired(tmp_path)
     assert by_case["affine"]["evaluation_status"] == "GEOMETRY_MISMATCH"
     assert by_case["labels"]["evaluation_status"] == "INVALID_LABEL"
     assert by_case["empty_pred"]["evaluation_status"] == "EMPTY_PREDICTION" and np.isnan(by_case["empty_pred"]["hd95_mm"])
+
+
+# ---------------------------------------------------------------------------
+# EVAL-02 verification: physical FP volume and leakage-safe OOF accounting.
+# ---------------------------------------------------------------------------
+def test_false_positive_volume_uses_physical_spacing_and_is_written(tmp_path):
+    pred, ref = tmp_path / "pred", tmp_path / "ref"; pred.mkdir(); ref.mkdir()
+    prediction = np.zeros((3, 3, 3)); prediction[0, 0, 0] = 1; prediction[0, 0, 1] = 1
+    reference = np.zeros((3, 3, 3)); reference[0, 0, 1] = 1
+    # One false-positive voxel at 1 x 2 x 5 mm equals 10 mm3, not one voxel.
+    assert false_positive_volume_mm3(prediction, reference, (1, 2, 5)) == pytest.approx(10.0)
+    affine = np.diag([1, 2, 5, 1]); save(pred / "case.nii.gz", prediction, affine); save(ref / "case.nii.gz", reference, affine)
+    row = evaluate_manifest([record("case")], predictions_dir=pred, references_dir=ref, mapping=MAPPING, provenance=PROVENANCE)[0]
+    assert row["false_positive_volume_mm3"] == pytest.approx(10.0)
+    assert row["false_positive_volume_ml"] == pytest.approx(0.01)
+    summary = summarise_results([row], bootstrap_resamples=20)
+    group = summary["groups"]["MSD_Task07|MSKCC|CT"]
+    assert group["false_positive_volume_mm3"]["mean"] == pytest.approx(10.0)
+
+
+def _split_row(case_id, role="development", cv_fold="0", unit=None):
+    return {"case_id": case_id, "role": role, "cv_fold": cv_fold if role == "development" else "", "split_unit_id": unit or f"CASE::{case_id}"}
+
+
+def _oof_result(case_id, prediction_fold="0", *, cv_fold=None, unit=None, **extra):
+    """Build a traceable OOF row; production rows come from evaluate_manifest."""
+    return {"case_id": case_id, "prediction_fold": prediction_fold, "role": "development", "cv_fold": prediction_fold if cv_fold is None else cv_fold, "split_unit_id": unit or f"CASE::{case_id}", **extra}
+
+
+def test_oof_aggregation_requires_exact_development_membership_and_correct_fold():
+    split = [_split_row("a", cv_fold="0"), _split_row("b", cv_fold="1"), _split_row("locked", role="internal_test")]
+    results, audit = aggregate_oof_results([_oof_result("b", "1"), _oof_result("a", "0")], split)
+    assert [row["case_id"] for row in results] == ["a", "b"]
+    assert audit["status"] == "PASS" and audit["prediction_fold_case_counts"] == {"0": 1, "1": 1}
+
+    with pytest.raises(OOFValidationError, match="MISSING_OOF_CASE: b"):
+        aggregate_oof_results([_oof_result("a", "0")], split)
+    with pytest.raises(OOFValidationError, match="DUPLICATE_OOF_RESULT: a"):
+        aggregate_oof_results([_oof_result("a", "0"), _oof_result("a", "0"), _oof_result("b", "1")], split)
+    with pytest.raises(OOFValidationError, match="UNEXPECTED_OOF_CASE: locked has role internal_test"):
+        aggregate_oof_results([_oof_result("a", "0"), _oof_result("b", "1"), _oof_result("locked", "")], split)
+    with pytest.raises(OOFValidationError, match="WRONG_OOF_FOLD: b submitted 0, expected 1"):
+        aggregate_oof_results([_oof_result("a", "0"), _oof_result("b", "0", cv_fold="1")], split)
+
+
+def test_oof_aggregation_rejects_split_unit_leakage_and_manifest_mismatch():
+    split = [_split_row("a", cv_fold="0", unit="DUP"), _split_row("b", cv_fold="1", unit="DUP")]
+    with pytest.raises(OOFValidationError, match="SPLIT_UNIT_LEAKAGE: DUP"):
+        aggregate_oof_results([_oof_result("a", "0"), _oof_result("b", "1")], split)
+    split = [_split_row("a", cv_fold="0")]
+    with pytest.raises(OOFValidationError, match="RESULT_MANIFEST_MISMATCH: a role=internal_test, expected development"):
+        aggregate_oof_results([_oof_result("a", "0", role="internal_test")], split)
 
 
 def test_invalid_spacing_is_rejected(tmp_path):
