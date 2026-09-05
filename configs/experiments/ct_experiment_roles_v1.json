@@ -1,0 +1,51 @@
+{
+  "role_policy_version": "pansegai_ct_experiment_roles_v1",
+  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "scope": "CT baseline and final evaluation only",
+  "split_status": "PROVISIONAL_NOT_FROZEN",
+  "cohorts": [
+    {
+      "dataset": "MSD_Task07",
+      "modality": "CT",
+      "domain": "MSKCC",
+      "role": "DEVELOPMENT_AND_LOCKED_INTERNAL_TEST",
+      "allowed_uses": ["development_cv", "final_locked_internal_evaluation_after_candidate_freeze"],
+      "prohibited_uses": ["slice_level_splitting", "locked_internal_test_tuning", "external_test"],
+      "approval_status": "PROPOSED_PENDING_TARGET_DUPLICATE_QC_AND_PROTOCOL_GATES"
+    },
+    {
+      "dataset": "AMOS",
+      "modality": "CT",
+      "domain": "AMOS",
+      "role": "CONDITIONAL_LOCKED_EXTERNAL_TEST",
+      "allowed_uses": ["structural_audit", "semantic_harmonisation", "external_evaluation_after_eligibility_and_candidate_freeze"],
+      "prohibited_uses": ["development_cv", "preprocessing_tuning", "checkpoint_selection", "model_selection", "hyperparameter_tuning"],
+      "approval_status": "CONDITIONAL_PENDING_AUDIT_AND_TARGET_COMPATIBILITY"
+    },
+    {
+      "dataset": "Backup_CT",
+      "modality": "CT",
+      "domain": "UNRESOLVED",
+      "role": "CONDITIONAL_LOCKED_EXTERNAL_TEST",
+      "allowed_uses": ["structural_audit", "semantic_harmonisation", "external_evaluation_after_eligibility_and_candidate_freeze"],
+      "prohibited_uses": ["development_cv", "preprocessing_tuning", "checkpoint_selection", "model_selection", "hyperparameter_tuning"],
+      "approval_status": "CONDITIONAL_PENDING_ACCESS_AUDIT_PROVENANCE_AND_TARGET_COMPATIBILITY"
+    }
+  ],
+  "out_of_scope_modalities": [
+    {
+      "dataset": "AMOS",
+      "modality": "MRI",
+      "role": "SEPARATE_MODALITY_EXPERIMENT",
+      "claim_boundary": "CT-to-MRI is modality shift; it must not be described as CT centre or external-domain generalisation."
+    }
+  ],
+  "freeze_prerequisites": [
+    "approved target mapping and version",
+    "resolved human-QC ledger",
+    "approved duplicate primary policy",
+    "approved CT protocol and independent review",
+    "subgroup-support diagnostics"
+  ],
+  "raw_data_policy": "Raw images and labels are immutable; all approved transformations occur only in derived data."
+}
