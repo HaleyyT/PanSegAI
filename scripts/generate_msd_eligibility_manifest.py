@@ -207,7 +207,11 @@ def _write_csv_once(path: Path, rows: list[dict[str, str]], fields: list[str], o
     if path.exists() and not overwrite:
         raise FileExistsError(f"Refusing to overwrite {path}; pass --overwrite only for a deliberate regeneration")
     with path.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="raise")
+        # Use LF explicitly so generated reports remain clean in Git diffs on
+        # every platform; CSV's default CRLF otherwise appears as whitespace.
+        writer = csv.DictWriter(
+            handle, fieldnames=fields, extrasaction="raise", lineterminator="\n"
+        )
         writer.writeheader(); writer.writerows(rows)
 
 
