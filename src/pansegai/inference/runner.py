@@ -58,7 +58,7 @@ def _code_revision() -> dict[str, object]:
     except (OSError, subprocess.SubprocessError):
         return {"commit": "unknown", "dirty": None, "source": "unavailable",}
 
-    return {"commit": commit, "dirty": boo(status.strip()), "source": "git",}
+    return {"commit": commit, "dirty": bool(status.strip()), "source": "git",}
 
 
 def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBackend, device: str, overwrite: bool = False,) -> RunArtifacts:

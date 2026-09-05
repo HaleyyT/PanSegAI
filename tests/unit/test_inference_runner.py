@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,6 +21,21 @@ def make_input(tmp_path: Path) -> Path:
     nib.save(nib.Nifti1Image(data, affine), path)
     return path
 
+
+def test_code_revision_reports_git_dirty_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,) -> None:
+    (tmp_path / ".git").mkdir()
+    fake_source = tmp_path / "src" / "pansegai" / "inference" / "runner.py"
+
+    monkeypatch.setattr(runner, "__file__", str(fake_source))
+    monkeypatch.delenv("PANSEGAI_CODE_REVISION", raising=False)
+
+    def fake_run(command: list[str], **_: object,) -> subprocess.CompletedProcess[str]:
+        stdout = "abc123\n" if (command[1] == "rev-parse") else " M src/example.py\n"
+        return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+
+    assert runner._code_revision() == {"commit": "abc123", "dirty": True, "source": "git",}
 
 @dataclass
 class FakeBackend:
