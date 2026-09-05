@@ -40,3 +40,29 @@ def test_role_document_cannot_claim_to_freeze_the_split():
     policy = load_policy()
     policy["split_status"] = "FROZEN"
     assert any("cannot itself freeze" in issue for issue in validate_ct_experiment_roles(policy))
+
+
+def test_cohort_provenance_cannot_authorise_unlinked_centre_scanner_analysis():
+    policy = load_policy()
+    amos = next(row for row in policy["cohorts"] if row["dataset"] == "AMOS")
+    amos["provenance"]["case_level_centre_or_scanner_analysis_allowed"] = True
+    assert any(
+        "AMOS cannot allow centre/scanner analysis without CASE_LEVEL_VERIFIED linkage" in issue
+        for issue in validate_ct_experiment_roles(policy)
+    )
+
+
+def test_unlinked_cohort_cannot_be_described_as_a_centre_holdout():
+    policy = load_policy()
+    amos = next(row for row in policy["cohorts"] if row["dataset"] == "AMOS")
+    amos["claim_scope"] = "CENTRE_HOLDOUT_EXTERNAL_EVALUATION"
+    assert any(
+        "AMOS cannot claim a centre holdout without CASE_LEVEL_VERIFIED linkage" in issue
+        for issue in validate_ct_experiment_roles(policy)
+    )
+
+
+def test_policy_must_adopt_the_versioned_acquisition_metadata_contract():
+    policy = load_policy()
+    policy["acquisition_metadata_schema_version"] = "unknown_schema"
+    assert any("must declare acquisition_metadata_v1" in issue for issue in validate_ct_experiment_roles(policy))
