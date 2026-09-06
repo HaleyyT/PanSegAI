@@ -1,0 +1,21 @@
+{
+  "policy_version": "msd_dup_001_primary_policy_v1",
+  "status": "PENDING_TEAM_APPROVAL",
+  "duplicate_image_group_id": "MSD_DUP_001",
+  "case_ids": ["pancreas_290", "pancreas_291"],
+  "evidence_reference": "reports/data_audit/msd_task07/duplicate_pair_290_291.json",
+  "raw_data_policy": "IMMUTABLE",
+  "partition_invariant": true,
+  "allowed_primary_policies": ["GROUP_BOTH", "KEEP_ONE_PRIMARY", "EXCLUDE_GROUP_PRIMARY"],
+  "approved_primary_policy": null,
+  "rationale": null,
+  "approval": {"date": null, "reviewers": []},
+  "keep_one_selection": {"selected_case": null, "source_or_annotation_quality_evidence": null},
+  "sensitivity_plan": {
+    "status": "PENDING",
+    "primary_analysis": null,
+    "alternative_analysis": null,
+    "outcome_independent_rule": "Choose and document the plan before inspecting model outcomes."
+  },
+  "implementation_note": "No final split or derived membership may use this record until status is APPROVED."
+}
