@@ -1,0 +1,54 @@
+{
+  "review_version": "ct_protocol_review_v1",
+  "protocol_reference": "configs/experiments/experimental_protocol_v1.json",
+  "review_date": "2026-09-06",
+  "independent_reviewer": {
+    "name": "PENDING_ASSIGNMENT",
+    "role": "independent methodology reviewer"
+  },
+  "review_outcome": "BLOCKED",
+  "gates": {
+    "human_qc": {
+      "status": "BLOCKED",
+      "evidence_reference": "reports/data_audit/msd_task07/qc_manual_review.csv",
+      "blocker_or_action": "Close SCRUM-68, SCRUM-69, and SCRUM-50; Jira and QC CSV must agree."
+    },
+    "target_mapping": {
+      "status": "BLOCKED",
+      "evidence_reference": "configs/labels/pansegai_targets.json",
+      "blocker_or_action": "Close AMOS semantics and approve/version the whole-pancreas mapping prospectively."
+    },
+    "duplicate_primary_policy": {
+      "status": "BLOCKED",
+      "evidence_reference": "reports/data_audit/msd_task07/duplicate_content_policy.md",
+      "blocker_or_action": "Approve and version the MSD_DUP_001 primary policy; never split the group across role or fold."
+    },
+    "amos_external_eligibility": {
+      "status": "BLOCKED",
+      "evidence_reference": "reports/data_audit/amos/README.md",
+      "blocker_or_action": "Finish AMOS CT inventory, semantic compatibility, provenance limits, and eligibility decision."
+    },
+    "subgroup_feasibility": {
+      "status": "PENDING",
+      "evidence_reference": "reports/experimental_protocol/subgroup_support_review_v1/subgroup_support_review.md",
+      "blocker_or_action": "Vickie/Haley must select 20% or 25% prospectively using support and development-capacity rationale."
+    },
+    "split_freeze": {
+      "status": "BLOCKED",
+      "evidence_reference": "reports/experimental_protocol/provisional_msd_split_v1/README.md",
+      "blocker_or_action": "Run SCRUM-63 through SCRUM-66 only after QC, target, duplicate, and subgroup gates close."
+    },
+    "evaluation_contract": {
+      "status": "PASS",
+      "evidence_reference": "reports/evaluation/evaluation_protocol_v1.md",
+      "blocker_or_action": ""
+    },
+    "run_registry": {
+      "status": "PENDING",
+      "evidence_reference": "reports/experiments/README.md",
+      "blocker_or_action": "Commit and validate the SCRUM-97 registry template before formal baseline evidence is created."
+    }
+  },
+  "post_approval_actions": [],
+  "review_note": "This BLOCKED record is the correct current outcome. It does not authorise formal training, test access, or a frozen split."
+}
