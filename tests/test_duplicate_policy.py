@@ -15,19 +15,18 @@ def load_policy() -> dict:
     return json.loads(Path("configs/data/msd_duplicate_primary_policy_v1.json").read_text())
 
 
-def test_pending_policy_is_valid_but_does_not_choose_a_primary_rule():
+def test_approved_exclusion_policy_records_the_prospective_primary_rule():
     policy = load_policy()
-    assert policy["status"] == "PENDING_TEAM_APPROVAL"
-    assert policy["approved_primary_policy"] is None
+    assert policy["status"] == "APPROVED"
+    assert policy["approved_primary_policy"] == "EXCLUDE_GROUP_PRIMARY"
+    assert policy["independent_methodology_review"]["status"] == "PENDING"
     assert validate_duplicate_primary_policy(policy) == []
 
 
-def test_pending_policy_cannot_claim_an_approval_and_must_preserve_grouping():
+def test_approved_policy_must_preserve_duplicate_grouping():
     policy = load_policy()
-    policy["approved_primary_policy"] = "GROUP_BOTH"
     policy["partition_invariant"] = False
     issues = validate_duplicate_primary_policy(policy)
-    assert any("pending" in issue.lower() for issue in issues)
     assert any("one role and CV fold" in issue for issue in issues)
 
 
