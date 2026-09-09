@@ -1,0 +1,25 @@
+{
+  "policy_version": "msd_dup_001_primary_policy_v1",
+  "status": "APPROVED",
+  "duplicate_image_group_id": "MSD_DUP_001",
+  "case_ids": ["pancreas_290", "pancreas_291"],
+  "evidence_reference": "reports/data_audit/msd_task07/duplicate_pair_290_291.json",
+  "raw_data_policy": "IMMUTABLE",
+  "partition_invariant": true,
+  "allowed_primary_policies": ["GROUP_BOTH", "KEEP_ONE_PRIMARY", "EXCLUDE_GROUP_PRIMARY"],
+  "approved_primary_policy": "EXCLUDE_GROUP_PRIMARY",
+  "rationale": "The CT arrays are exact duplicates but their masks differ, and no source evidence establishes either mask as authoritative. Excluding both prevents double weighting and conflicting supervision without arbitrary selection; raw pairs remain available for pre-specified sensitivity analysis.",
+  "approval": {"date": "2026-09-08", "reviewers": ["Haley Tran (project/data-methodology owner)"]},
+  "independent_methodology_review": {"status": "PENDING", "required_before_split_freeze": true, "required_reviewer": "Vickie Tian"},
+  "keep_one_selection": {"selected_case": null, "source_or_annotation_quality_evidence": null},
+  "proposed_policy": "EXCLUDE_GROUP_PRIMARY",
+  "proposed_policy_version": "msd_dup_001_exclude_group_primary_v1",
+  "proposed_rationale_reference": "docs/decisions/MSD_DUP_001_primary_policy_recommendation_v1.md",
+  "sensitivity_plan": {
+    "status": "PLANNED",
+    "primary_analysis": "Exclude both duplicate cases from every primary cohort, split, derived dataset, fingerprint, plan, training, and primary evaluation table.",
+    "alternative_analysis": "After the primary model is frozen, compare its one fixed prediction against each duplicate reference descriptively; optional development-only one-case variants remain sensitivity work only.",
+    "outcome_independent_rule": "The policy and sensitivity plan were selected before model outcomes; neither duplicate mask may select a model, threshold, or split."
+  },
+  "implementation_note": "This approved owner decision permits candidate-manifest generation. The manifest cannot be labelled FROZEN until the named independent methodology review is recorded."
+}
