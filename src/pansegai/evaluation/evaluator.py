@@ -173,6 +173,8 @@ def _oof_issues(results: list[dict[str, Any]], split_manifest: list[dict[str, An
 
     expected = {case_id: row for case_id, row in manifest_by_case.items() if row.get("role") == "development"}
     issues: list[str] = []
+    if not expected:
+        issues.append("INVALID_SPLIT_MANIFEST: at least one development case is required")
     seen: Counter[str] = Counter(str(row.get("case_id", "")) for row in results)
     for case_id, count in sorted(seen.items()):
         if not case_id:
