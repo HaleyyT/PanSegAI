@@ -10,7 +10,10 @@ import argparse
 import csv
 from pathlib import Path
 
-from .evaluator import aggregate_oof_results, evaluate_manifest, load_json, load_target_mapping, write_evaluation_run
+from .evaluator import (
+    aggregate_oof_results, evaluate_manifest, load_json, load_target_mapping,
+    validate_oof_manifest_membership, write_evaluation_run,
+)
 
 
 def main() -> int:
@@ -26,11 +29,17 @@ def main() -> int:
     args = parser.parse_args(); config = load_json(args.evaluation_config)
     with args.manifest.open(newline="") as handle: manifest = list(csv.DictReader(handle))
     provenance = {"model_name": args.model, "model_version": args.model_version, "prediction_run_id": args.prediction_run_id, "target_mapping_version": args.target_mapping_version, "split_version": args.split_version, "evaluation_version": config["evaluation_version"], "checkpoint_id": args.checkpoint_id, "git_commit": args.git_commit}
-    results = evaluate_manifest(manifest, predictions_dir=args.predictions, references_dir=args.ground_truth, mapping=load_target_mapping(args.target_config, args.target_name), provenance=provenance, affine_tolerance=float(config["geometry"]["affine_tolerance"]))
-    oof_validation = None
+    split_manifest = None
     if args.oof_split_manifest:
         with args.oof_split_manifest.open(newline="") as handle:
-            results, oof_validation = aggregate_oof_results(results, list(csv.DictReader(handle)))
+            split_manifest = list(csv.DictReader(handle))
+        # This must precede ``evaluate_manifest``: preflight is CSV-only and
+        # ensures invalid OOF membership cannot open a locked/external NIfTI.
+        validate_oof_manifest_membership(manifest, split_manifest)
+    results = evaluate_manifest(manifest, predictions_dir=args.predictions, references_dir=args.ground_truth, mapping=load_target_mapping(args.target_config, args.target_name), provenance=provenance, affine_tolerance=float(config["geometry"]["affine_tolerance"]))
+    oof_validation = None
+    if split_manifest is not None:
+        results, oof_validation = aggregate_oof_results(results, split_manifest)
     stats = config["statistics"]; write_evaluation_run(results, args.output, provenance=provenance, bootstrap_resamples=int(stats["bootstrap_resamples"]), bootstrap_seed=int(stats["bootstrap_seed"]), confidence_level=float(stats["confidence_level"]), oof_validation=oof_validation)
     return 0
 
