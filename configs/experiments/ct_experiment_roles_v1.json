@@ -3,6 +3,8 @@
   "status": "READY_FOR_INDEPENDENT_REVIEW",
   "scope": "CT baseline and final evaluation only",
   "split_status": "PROVISIONAL_NOT_FROZEN",
+  "primary_ct_target_version": "pansegai_pancreas_parenchyma_ct_v1",
+  "primary_ct_target_mapping": {"0": 0, "1": 1, "2": 0},
   "acquisition_metadata_schema_version": "acquisition_metadata_v1",
   "provenance_claim_policy": "Centre/scanner subgroup or centre-holdout claims require CASE_LEVEL_VERIFIED linkage under acquisition_metadata_v1. Until then, restrict claims to dataset-level provenance or cross-dataset external CT evaluation.",
   "cohorts": [
@@ -13,7 +15,7 @@
       "role": "DEVELOPMENT_AND_LOCKED_INTERNAL_TEST",
       "allowed_uses": ["development_cv", "final_locked_internal_evaluation_after_candidate_freeze"],
       "prohibited_uses": ["slice_level_splitting", "locked_internal_test_tuning", "external_test"],
-      "approval_status": "PROPOSED_PENDING_TARGET_DUPLICATE_QC_AND_PROTOCOL_GATES",
+      "approval_status": "ROLE_REVIEW_READY_TARGET_QC_DUPLICATE_APPROVED_SPLIT_PENDING",
       "claim_scope": "MSD_TASK07_INTERNAL_EVALUATION_ONLY",
       "provenance": {
         "metadata_linkage_status": "DATASET_LEVEL_ONLY",
