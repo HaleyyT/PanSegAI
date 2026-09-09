@@ -185,7 +185,12 @@ def build_split_candidate(
         # metadata fields must never change a case's role by object equality.
         role = "internal_test" if row["case_id"] in test_ids else "development"
         manifest.append({
-            "case_id": row["case_id"], "dataset": "MSD_Task07", "modality": "CT", "role": role,
+            # Every primary-eligible case is its own independent unit because
+            # the only exact duplicate group (290/291) is excluded upstream.
+            # Export the identifier explicitly: evaluators must not infer
+            # grouping from filenames when validating OOF predictions.
+            "case_id": row["case_id"], "split_unit_id": f"CASE::{row['case_id']}",
+            "dataset": "MSD_Task07", "modality": "CT", "role": role,
             "cv_fold": "" if role == "internal_test" else str(fold_by_id[row["case_id"]]),
             "stratum": row["stratum"], "seed": str(seed), "image_sha256": row["image_sha256"],
             "mask_sha256": row["mask_sha256"], "target_mapping_version": PRIMARY_TARGET_VERSION,
@@ -206,6 +211,8 @@ def validate_split_candidate(manifest: Iterable[dict[str, str]]) -> None:
         raise ValueError("Candidate must contain exactly 279 unique non-duplicate case IDs.")
     if any(row.get("dataset") != "MSD_Task07" or row.get("modality") != "CT" for row in rows):
         raise ValueError("Candidate may contain MSD Task07 CT cases only.")
+    if any(row.get("split_unit_id") != f"CASE::{row['case_id']}" for row in rows):
+        raise ValueError("Candidate must export one explicit split unit per eligible case.")
     if any(row.get("target_mapping_version") != PRIMARY_TARGET_VERSION for row in rows):
         raise ValueError("Candidate target-version mismatch.")
     if any(row.get("manifest_status") != SPLIT_CANDIDATE_STATUS for row in rows):

@@ -30,5 +30,6 @@ def test_approved_primary_cohort_and_split_candidate_are_complete_and_determinis
     second, _ = build_split_candidate(primary, metadata)
     assert first == second
     assert support["missing_primary_covariates"] == 0
+    assert {row["split_unit_id"] for row in first} == {f"CASE::{row['case_id']}" for row in first}
     validate_split_candidate(first)
     assert sum(int(row["locked_internal_test"]) for row in subgroup_support(first)) == 56
