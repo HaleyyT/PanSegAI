@@ -7,7 +7,9 @@ import pytest
 
 from pansegai.evaluation.comparison import paired_comparison
 from pansegai.evaluation.evaluator import (
-    OOFValidationError, _validate_geometry, aggregate_oof_results, evaluate_manifest, join_audit_metadata, summarise_results, write_evaluation_run,
+    OOFValidationError, _validate_geometry, aggregate_oof_results, evaluate_manifest,
+    join_audit_metadata, summarise_results, validate_oof_manifest_membership,
+    write_evaluation_run,
 )
 from pansegai.evaluation.generalisation import dice_per_case, hd95_mm
 from pansegai.evaluation.metrics import false_positive_volume_mm3
@@ -130,6 +132,19 @@ def test_oof_aggregation_rejects_split_unit_leakage_and_manifest_mismatch():
     split = [_split_row("a", cv_fold="0")]
     with pytest.raises(OOFValidationError, match="RESULT_MANIFEST_MISMATCH: a role=internal_test, expected development"):
         aggregate_oof_results([_oof_result("a", "0", role="internal_test")], split)
+
+
+def test_oof_rejects_a_split_manifest_without_development_cases():
+    split = [_split_row("locked", role="internal_test")]
+    with pytest.raises(OOFValidationError, match="no development cases"):
+        aggregate_oof_results([], split)
+
+
+def test_oof_manifest_preflight_rejects_locked_case_before_scoring():
+    split = [_split_row("a", cv_fold="0"), _split_row("locked", role="internal_test")]
+    submitted = [_oof_result("locked", "", role="internal_test", cv_fold="", unit="CASE::locked")]
+    with pytest.raises(OOFValidationError, match="UNEXPECTED_OOF_CASE: locked has role internal_test"):
+        validate_oof_manifest_membership(submitted, split)
 
 
 def test_invalid_spacing_is_rejected(tmp_path):

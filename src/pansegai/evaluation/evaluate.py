@@ -10,7 +10,10 @@ import argparse
 import csv
 from pathlib import Path
 
-from .evaluator import aggregate_oof_results, evaluate_manifest, load_json, load_target_mapping, write_evaluation_run
+from .evaluator import (
+    aggregate_oof_results, evaluate_manifest, load_json, load_target_mapping,
+    validate_oof_manifest_membership, write_evaluation_run,
+)
 
 
 def main() -> int:
@@ -25,13 +28,14 @@ def main() -> int:
     parser.add_argument("--oof-split-manifest", type=Path, help="Optional split manifest: require exactly one correctly-folded development prediction per case.")
     args = parser.parse_args(); config = load_json(args.evaluation_config)
     with args.manifest.open(newline="") as handle: manifest = list(csv.DictReader(handle))
+    provenance = {"model_name": args.model, "model_version": args.model_version, "prediction_run_id": args.prediction_run_id, "target_mapping_version": args.target_mapping_version, "split_version": args.split_version, "evaluation_version": config["evaluation_version"], "checkpoint_id": args.checkpoint_id, "git_commit": args.git_commit}
     split_manifest = None
     if args.oof_split_manifest:
         with args.oof_split_manifest.open(newline="") as handle:
             split_manifest = list(csv.DictReader(handle))
-        # Validate identities before any prediction/reference volume is opened.
-        aggregate_oof_results(manifest, split_manifest)
-    provenance = {"model_name": args.model, "model_version": args.model_version, "prediction_run_id": args.prediction_run_id, "target_mapping_version": args.target_mapping_version, "split_version": args.split_version, "evaluation_version": config["evaluation_version"], "checkpoint_id": args.checkpoint_id, "git_commit": args.git_commit}
+        # This must precede ``evaluate_manifest``: preflight is CSV-only and
+        # ensures invalid OOF membership cannot open a locked/external NIfTI.
+        validate_oof_manifest_membership(manifest, split_manifest)
     results = evaluate_manifest(manifest, predictions_dir=args.predictions, references_dir=args.ground_truth, mapping=load_target_mapping(args.target_config, args.target_name), provenance=provenance, affine_tolerance=float(config["geometry"]["affine_tolerance"]))
     oof_validation = None
     if split_manifest is not None:

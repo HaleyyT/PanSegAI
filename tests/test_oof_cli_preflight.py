@@ -47,7 +47,7 @@ def setup_cli(tmp_path, monkeypatch, predictions, split):
     ([row("a", unit="shared")],
      [row("a", unit="shared"), row("locked", "internal_test", "", "shared")],
      "SPLIT_UNIT_LEAKAGE"),
-    ([], [row("locked", "internal_test", "")], "at least one development case"),
+    ([], [row("locked", "internal_test", "")], "no development cases"),
 ])
 def test_invalid_oof_inputs_never_reach_scorer(tmp_path, monkeypatch, predictions, split, reason):
     scorer, writer = setup_cli(tmp_path, monkeypatch, predictions, split)
@@ -73,5 +73,5 @@ def test_result_validation_still_rejects_extra_predictions(tmp_path, monkeypatch
 
 
 def test_aggregate_rejects_zero_development_population():
-    with pytest.raises(OOFValidationError, match="at least one development case"):
+    with pytest.raises(OOFValidationError, match="no development cases"):
         aggregate_oof_results([], [row("locked", "internal_test", "")])

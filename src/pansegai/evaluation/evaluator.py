@@ -172,9 +172,9 @@ def _oof_issues(results: list[dict[str, Any]], split_manifest: list[dict[str, An
         return ["INVALID_SPLIT_MANIFEST: case_id values must be non-empty and unique"]
 
     expected = {case_id: row for case_id, row in manifest_by_case.items() if row.get("role") == "development"}
-    issues: list[str] = []
     if not expected:
-        issues.append("INVALID_SPLIT_MANIFEST: at least one development case is required")
+        return ["INVALID_SPLIT_MANIFEST: no development cases are available for OOF evaluation"]
+    issues: list[str] = []
     seen: Counter[str] = Counter(str(row.get("case_id", "")) for row in results)
     for case_id, count in sorted(seen.items()):
         if not case_id:
@@ -222,6 +222,22 @@ def _oof_issues(results: list[dict[str, Any]], split_manifest: list[dict[str, An
             elif result_value != manifest_value:
                 issues.append(f"RESULT_MANIFEST_MISMATCH: {case_id} {field}={result_value}, expected {manifest_value}")
     return sorted(set(issues))
+
+
+def validate_oof_manifest_membership(
+    manifest: Iterable[dict[str, Any]], split_manifest: Iterable[dict[str, Any]],
+) -> None:
+    """Fail before file access unless an OOF input manifest exactly matches its split.
+
+    This preflight uses only supplied CSV fields.  It prevents a locked,
+    external, missing, duplicate, wrongly folded, or split-unit-mismatched case
+    from reaching :func:`evaluate_manifest`, where NIfTI files would otherwise
+    be opened and scored before the OOF violation was discovered.
+    """
+    rows, split = [dict(row) for row in manifest], [dict(row) for row in split_manifest]
+    issues = _oof_issues(rows, split)
+    if issues:
+        raise OOFValidationError("OOF manifest preflight failed: " + "; ".join(issues))
 
 
 def aggregate_oof_results(results: Iterable[dict[str, Any]], split_manifest: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
