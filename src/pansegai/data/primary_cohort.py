@@ -28,6 +28,23 @@ LOCKED_TEST_FRACTION = 0.20
 DEVELOPMENT_FOLDS = 3
 QC_PASS_STATES = {"PASS", "PASS_EXPECTED_VARIATION"}
 
+# These are the eight representative reviews selected deterministically by
+# ``prepare_audit_next_steps.py`` for the audited MSD Task07 v1 evidence
+# package.  The primary-cohort decision relies on this closed ledger, rather
+# than treating a missing or empty CSV as implicit approval.  If a future audit
+# deliberately selects a different panel, it must create a new versioned
+# approval/manifest rather than silently changing this contract.
+REQUIRED_QC_REVIEWS = {
+    "pancreas_410": "normal_reference_median_foreground",
+    "pancreas_261": "smallest_pancreas",
+    "pancreas_094": "largest_pancreas",
+    "pancreas_360": "highest_anisotropy_and_max_slice_spacing",
+    "pancreas_010": "unusual_inplane_spacing",
+    "pancreas_409": "minimum_slice_spacing",
+    "pancreas_074": "unusual_low_slice_count",
+    "pancreas_415": "largest_tumour_burden",
+}
+
 
 def _text(value: Any) -> str:
     return str(value or "").strip()
@@ -86,10 +103,20 @@ def build_primary_eligibility(
         raise ValueError("Expected 281 unique audited MSD Task07 case records.")
     if not DUPLICATE_CASE_IDS <= set(ids):
         raise ValueError("Audited metadata is missing the approved duplicate pair.")
-    qc_by_case = {row.get("case_id", ""): dict(row) for row in qc_rows}
+    qc_source = [dict(row) for row in qc_rows]
+    qc_ids = [_text(row.get("case_id")) for row in qc_source]
+    if len(qc_ids) != len(set(qc_ids)):
+        raise ValueError("QC ledger contains duplicate case IDs.")
+    qc_by_case = {case_id: row for case_id, row in zip(qc_ids, qc_source, strict=True)}
+    missing_qc = sorted(set(REQUIRED_QC_REVIEWS) - set(qc_by_case))
+    if missing_qc:
+        raise ValueError("QC ledger is incomplete; missing required reviews for: " + ", ".join(missing_qc))
     for case_id, row in qc_by_case.items():
         if case_id not in ids:
             raise ValueError(f"QC ledger contains unknown case {case_id}.")
+        expected_flag = REQUIRED_QC_REVIEWS.get(case_id)
+        if expected_flag and _text(row.get("flag_type")) != expected_flag:
+            raise ValueError(f"QC case {case_id} has an unexpected review type.")
         if _text(row.get("manual_review_status")) not in QC_PASS_STATES:
             raise ValueError(f"QC case {case_id} is not reconciled to a passing disposition.")
         if not _text(row.get("manual_notes")):
@@ -185,7 +212,12 @@ def build_split_candidate(
         # metadata fields must never change a case's role by object equality.
         role = "internal_test" if row["case_id"] in test_ids else "development"
         manifest.append({
-            "case_id": row["case_id"], "dataset": "MSD_Task07", "modality": "CT", "role": role,
+            # Every primary-eligible case is its own independent unit because
+            # the only exact duplicate group (290/291) is excluded upstream.
+            # Export the identifier explicitly: evaluators must not infer
+            # grouping from filenames when validating OOF predictions.
+            "case_id": row["case_id"], "split_unit_id": f"CASE::{row['case_id']}",
+            "dataset": "MSD_Task07", "modality": "CT", "role": role,
             "cv_fold": "" if role == "internal_test" else str(fold_by_id[row["case_id"]]),
             "stratum": row["stratum"], "seed": str(seed), "image_sha256": row["image_sha256"],
             "mask_sha256": row["mask_sha256"], "target_mapping_version": PRIMARY_TARGET_VERSION,
@@ -206,6 +238,8 @@ def validate_split_candidate(manifest: Iterable[dict[str, str]]) -> None:
         raise ValueError("Candidate must contain exactly 279 unique non-duplicate case IDs.")
     if any(row.get("dataset") != "MSD_Task07" or row.get("modality") != "CT" for row in rows):
         raise ValueError("Candidate may contain MSD Task07 CT cases only.")
+    if any(row.get("split_unit_id") != f"CASE::{row['case_id']}" for row in rows):
+        raise ValueError("Candidate must export one explicit split unit per eligible case.")
     if any(row.get("target_mapping_version") != PRIMARY_TARGET_VERSION for row in rows):
         raise ValueError("Candidate target-version mismatch.")
     if any(row.get("manifest_status") != SPLIT_CANDIDATE_STATUS for row in rows):

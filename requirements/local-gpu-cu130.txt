@@ -1,2 +1,5 @@
+--extra-index-url https://download.pytorch.org/whl/cu130
+
 numpy==2.4.6
-torch==2.13.0
+torch==2.13.0+cu130
+torchvision==0.28.0+cu130

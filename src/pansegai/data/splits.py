@@ -203,7 +203,12 @@ def audit_records_from_csv(path: str | Path) -> list[dict[str, str]]:
     return [{
         "case_id": row["case_id"], "dataset": MSD_DATASET, "domain": MSD_DOMAIN, "modality": MSD_MODALITY,
         "duplicate_image_group_id": row.get("duplicate_image_group_id", ""), "source_hash": row["image_sha256"], "mask_hash": row["mask_sha256"],
-        "tumour_voxels": row["tumour_voxels"], "anisotropy": row["anisotropy"], "foreground_volume_cm3": row["foreground_volume_cm3"],
+        # Preserve audited covariates needed by the pre-specified subgroup review.
+        # These extras do not alter split allocation unless an approved future
+        # split policy explicitly adopts them.
+        "tumour_voxels": row["tumour_voxels"], "tumour_volume_cm3": row["tumour_volume_cm3"],
+        "anisotropy": row["anisotropy"], "foreground_volume_cm3": row["foreground_volume_cm3"],
+        "slice_count": row["slice_count"],
     } for row in source]
 
 

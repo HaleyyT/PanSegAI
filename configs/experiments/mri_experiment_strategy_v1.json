@@ -1,0 +1,36 @@
+{
+  "strategy_version": "pansegai_mri_experiment_strategy_v1",
+  "status": "CT_FIRST_SCOPE_FROZEN_MRI_EXPERIMENT_NOT_STARTED",
+  "summary": "MRI is a separate future modality experiment. It is not pooled with CT and cannot support a CT cross-dataset or multi-centre claim.",
+  "primary_ct_experiment": {
+    "development_dataset": "MSD_Task07 CT",
+    "external_candidate": "AMOS CT",
+    "scope": "CT-only baseline, failure analysis, targeted intervention, and locked evaluation"
+  },
+  "mri_experiment": {
+    "datasets": ["AMOS MRI", "PanSegData T2 MRI if separately audited"],
+    "role": "SEPARATE_MODALITY_EXPERIMENT",
+    "permitted_claim": "MRI-specific segmentation or explicitly labelled CT-to-MRI modality-shift evaluation after its own gates close.",
+    "prohibited_claims": [
+      "CT cross-centre generalisation",
+      "CT external-domain generalisation",
+      "pooled CT-and-MRI headline performance",
+      "MRI-driven CT preprocessing, architecture, checkpoint, or hyperparameter selection"
+    ],
+    "required_gates_before_formal_mri_run": [
+      "source-supported MRI image-mask inventory and modality/sequence evidence",
+      "MRI-specific structural audit and difficult-case QC",
+      "target/reference compatibility decision",
+      "separate MRI dataset-role and leakage policy",
+      "MRI development/locked-evaluation manifest",
+      "MRI-specific preprocessing/fingerprint plan based on allowed development data only",
+      "evaluation and provenance registration"
+    ]
+  },
+  "shared_rules": {
+    "raw_data": "immutable",
+    "unit_of_analysis": "case",
+    "locked_or_external_results_may_select_model_choices": false,
+    "ct_and_mri_may_be_pooled_without_prospective_protocol_amendment": false
+  }
+}
