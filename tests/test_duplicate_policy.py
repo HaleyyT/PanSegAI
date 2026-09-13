@@ -19,7 +19,7 @@ def test_approved_exclusion_policy_records_the_prospective_primary_rule():
     policy = load_policy()
     assert policy["status"] == "APPROVED"
     assert policy["approved_primary_policy"] == "EXCLUDE_GROUP_PRIMARY"
-    assert policy["independent_methodology_review"]["status"] == "PENDING"
+    assert policy["independent_methodology_review"]["status"] == "APPROVED"
     assert validate_duplicate_primary_policy(policy) == []
 
 

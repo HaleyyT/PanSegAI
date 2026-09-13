@@ -1,8 +1,8 @@
 {
   "role_policy_version": "pansegai_ct_experiment_roles_v1",
-  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "status": "APPROVED_FOR_MSD_CT_V1",
   "scope": "CT baseline and final evaluation only",
-  "split_status": "PROVISIONAL_NOT_FROZEN",
+  "split_status": "EXTERNAL_TO_ROLE_POLICY__FROZEN_BY_EXP_02_V1",
   "acquisition_metadata_schema_version": "acquisition_metadata_v1",
   "provenance_claim_policy": "Centre/scanner subgroup or centre-holdout claims require CASE_LEVEL_VERIFIED linkage under acquisition_metadata_v1. Until then, restrict claims to dataset-level provenance or cross-dataset external CT evaluation.",
   "cohorts": [
@@ -82,5 +82,6 @@
     "approved CT protocol and independent review",
     "subgroup-support diagnostics"
   ],
-  "raw_data_policy": "Raw images and labels are immutable; all approved transformations occur only in derived data."
+  "raw_data_policy": "Raw images and labels are immutable; all approved transformations occur only in derived data.",
+  "methodology_review": {"outcome": "PASS", "review_date": "2026-09-12", "evidence": "docs/decisions/strategy-proposal.md"}
 }

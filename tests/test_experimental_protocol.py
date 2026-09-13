@@ -9,7 +9,7 @@ from pansegai.experiments.protocol import validate_protocol
 def load(): return json.loads(Path("configs/experiments/experimental_protocol_v1.json").read_text())
 def test_approved_candidate_config_is_coherent(): assert validate_protocol(load()) == []
 def test_frozen_requires_target_and_duplicate_policy():
-    c = load(); c["split_policy"]["status"] = "FROZEN"; c["primary_target"]["status"] = "PENDING"; c["duplicate_policy"]["approved_primary_policy"] = None; issues = validate_protocol(c)
+    c = load(); c["split_policy"]["status"] = "FROZEN"; c["primary_target"]["status"] = "PENDING"; c["duplicate_policy"]["approved_primary_policy"] = None; c["independent_methodology_signoff"]["status"] = "PENDING"; issues = validate_protocol(c)
     assert any("approved target" in x for x in issues) and any("duplicate primary policy" in x for x in issues)
     assert any("independent methodology sign-off" in x for x in issues)
 def test_external_development_and_ct_mri_claim_rejected():

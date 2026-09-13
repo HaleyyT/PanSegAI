@@ -1,6 +1,6 @@
 {
   "policy_version": "pansegai_leakage_external_test_policy_v1",
-  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "status": "APPROVED_FOR_MSD_CT_V1",
   "statistical_unit": "case_or_approved_duplicate_group",
   "development_data": {
     "permitted_cohort": "MSD_Task07_CT_development_only",
@@ -61,6 +61,9 @@
   "review": {
     "required_reviewer_role": "independent methodology reviewer",
     "reviewer": "Vickie",
-    "required_outcomes": ["PASS", "PASS_WITH_ACTIONS", "BLOCKED"]
+    "required_outcomes": ["PASS", "PASS_WITH_ACTIONS", "BLOCKED"],
+    "outcome": "PASS",
+    "review_date": "2026-09-12",
+    "evidence": "docs/decisions/strategy-proposal.md"
   }
 }

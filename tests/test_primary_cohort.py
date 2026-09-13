@@ -6,7 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from pansegai.data.primary_cohort import build_primary_eligibility, build_split_candidate, subgroup_support, validate_split_candidate
+from pansegai.data.primary_cohort import (
+    FROZEN_SPLIT_STATUS,
+    FROZEN_SPLIT_VERSION,
+    build_primary_eligibility,
+    build_split_candidate,
+    subgroup_support,
+    validate_frozen_split,
+    validate_split_candidate,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,3 +58,18 @@ def test_primary_cohort_requires_the_closed_qc_review_ledger():
         build_primary_eligibility(metadata, qc[1:], policy, targets)
     with pytest.raises(ValueError, match="duplicate case IDs"):
         build_primary_eligibility(metadata, qc + [qc[0]], policy, targets)
+
+
+def test_frozen_split_preserves_the_reviewed_candidate_exactly():
+    """SCRUM-66: freezing changes status/version only, never cohort membership."""
+    candidate = _csv(ROOT / "reports/experimental_protocol/msd_task07_ct_split_candidate_v1/manifest.csv")
+    frozen = _csv(ROOT / "reports/experimental_protocol/msd_task07_ct_split_frozen_v1/manifest.csv")
+    validate_split_candidate(candidate)
+    validate_frozen_split(frozen)
+    assert {row["manifest_version"] for row in frozen} == {FROZEN_SPLIT_VERSION}
+    assert {row["manifest_status"] for row in frozen} == {FROZEN_SPLIT_STATUS}
+    candidate_projection = [
+        {**row, "manifest_version": FROZEN_SPLIT_VERSION, "manifest_status": FROZEN_SPLIT_STATUS}
+        for row in candidate
+    ]
+    assert frozen == candidate_projection

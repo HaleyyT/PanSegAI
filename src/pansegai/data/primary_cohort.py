@@ -23,6 +23,8 @@ PRIMARY_TARGET_VERSION = "pansegai_pancreas_parenchyma_ct_v1"
 PRIMARY_MANIFEST_VERSION = "msd_task07_primary_cohort_v1"
 SPLIT_CANDIDATE_VERSION = "msd_task07_ct_split_candidate_v1"
 SPLIT_CANDIDATE_STATUS = "PENDING_INDEPENDENT_SIGNOFF"
+FROZEN_SPLIT_VERSION = "msd_task07_ct_split_frozen_v1"
+FROZEN_SPLIT_STATUS = "FROZEN"
 DEFAULT_SEED = 20260826
 LOCKED_TEST_FRACTION = 0.20
 DEVELOPMENT_FOLDS = 3
@@ -257,6 +259,29 @@ def validate_split_candidate(manifest: Iterable[dict[str, str]]) -> None:
         hash_roles[row.get("image_sha256", "")].add((row["role"], row.get("cv_fold", "")))
     if any(not value or len(locations) > 1 for value, locations in hash_roles.items()):
         raise ValueError("Image hash leakage or missing image hash in candidate manifest.")
+
+
+def validate_frozen_split(manifest: Iterable[dict[str, str]]) -> None:
+    """Validate the immutable v1 freeze without weakening candidate checks.
+
+    The final membership, roles, folds, strata and source hashes must be the
+    exact already-reviewed candidate.  A freeze changes only the explicit
+    lifecycle labels; it must never regenerate or rebalance cases.
+    """
+    rows = [dict(row) for row in manifest]
+    candidate_projection = [
+        {
+            **row,
+            "manifest_version": SPLIT_CANDIDATE_VERSION,
+            "manifest_status": SPLIT_CANDIDATE_STATUS,
+        }
+        for row in rows
+    ]
+    validate_split_candidate(candidate_projection)
+    if any(row.get("manifest_version") != FROZEN_SPLIT_VERSION for row in rows):
+        raise ValueError(f"Frozen manifest version must be {FROZEN_SPLIT_VERSION}.")
+    if any(row.get("manifest_status") != FROZEN_SPLIT_STATUS for row in rows):
+        raise ValueError("Frozen manifest rows must all use manifest_status=FROZEN.")
 
 
 def subgroup_support(manifest: Iterable[dict[str, str]]) -> list[dict[str, str]]:

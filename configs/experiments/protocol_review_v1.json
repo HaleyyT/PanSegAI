@@ -1,27 +1,27 @@
 {
   "review_version": "ct_protocol_review_v1",
   "protocol_reference": "configs/experiments/experimental_protocol_v1.json",
-  "review_date": "2026-09-06",
+  "review_date": "2026-09-12",
   "independent_reviewer": {
-    "name": "PENDING_ASSIGNMENT",
+    "name": "Vickie Tian (team methodology approval recorded by Haley Tran)",
     "role": "independent methodology reviewer"
   },
-  "review_outcome": "BLOCKED",
+  "review_outcome": "PASS",
   "gates": {
     "human_qc": {
-      "status": "BLOCKED",
+      "status": "PASS",
       "evidence_reference": "reports/data_audit/msd_task07/qc_manual_review.csv",
-      "blocker_or_action": "Eight required QC dispositions are reconciled in the versioned ledger. Independent review must verify the evidence and reconcile remaining Jira bookkeeping before formal freeze."
+      "blocker_or_action": "Team approval recorded 2026-09-12. Eight required QC dispositions remain linked in the versioned ledger."
     },
     "target_mapping": {
-      "status": "BLOCKED",
+      "status": "PASS",
       "evidence_reference": "configs/labels/pansegai_targets.json",
-      "blocker_or_action": "Independently review the owner-approved pansegai_pancreas_parenchyma_ct_v1 mapping (0->0, 1->1, 2->0), including its documented client-semantics limitation. Do not substitute the earlier whole-pancreas target. AMOS equivalence is a separate external-evaluation gate."
+      "blocker_or_action": "Team approval recorded 2026-09-12 for pansegai_pancreas_parenchyma_ct_v1 (0->0, 1->1, 2->0). AMOS equivalence remains a separate external-evaluation gate."
     },
     "duplicate_primary_policy": {
-      "status": "BLOCKED",
+      "status": "PASS",
       "evidence_reference": "configs/data/msd_duplicate_primary_policy_v1.json",
-      "blocker_or_action": "Independently review the recorded EXCLUDE_GROUP_PRIMARY decision for MSD_DUP_001 and its sensitivity plan before freeze; the owner decision and implementation already exist."
+      "blocker_or_action": "Team approval recorded 2026-09-12 for EXCLUDE_GROUP_PRIMARY and its prospective sensitivity plan."
     },
     "amos_external_eligibility": {
       "status": "NOT_APPLICABLE",
@@ -29,14 +29,14 @@
       "blocker_or_action": "Not a prerequisite for this MSD-only baseline review. AMOS remains BLOCKED for external evaluation until CT inventory, structural audit, target equivalence, provenance and eligibility are separately reviewed; no external test access is authorised."
     },
     "subgroup_feasibility": {
-      "status": "PENDING",
+      "status": "PASS",
       "evidence_reference": "reports/experimental_protocol/msd_task07_ct_split_candidate_v1/README.md",
-      "blocker_or_action": "Independently review the existing 20% holdout candidate (223 development, 56 internal test; folds 75/74/74), support counts and compute rationale. The earlier 20%/25% comparison is historical feasibility evidence, not an outstanding allocation choice."
+      "blocker_or_action": "Team approval recorded 2026-09-12 for the 223/56 allocation, 3-fold structure and support diagnostics."
     },
     "split_freeze": {
-      "status": "BLOCKED",
+      "status": "PASS",
       "evidence_reference": "reports/experimental_protocol/msd_task07_ct_split_candidate_v1/README.md",
-      "blocker_or_action": "Review the existing candidate eligibility, membership, source hashes and subgroup support; reconcile source-workspace provenance limitations documented in the readiness matrix. Record dated independent sign-off before any formal freeze, fingerprinting, planning or training."
+      "blocker_or_action": "Team approval recorded 2026-09-12. SCRUM-66 creates a separately versioned frozen copy after canonical source-hash verification; the unreferenced excluded pancreas_290.nii is retained and documented, never consumed."
     },
     "evaluation_contract": {
       "status": "PASS",
@@ -44,13 +44,13 @@
       "blocker_or_action": ""
     },
     "run_registry": {
-      "status": "PENDING",
+      "status": "PASS",
       "evidence_reference": "reports/experiments/README.md",
-      "blocker_or_action": "The versioned run registry and deviation-log templates exist. Review their use and require complete run-specific provenance for formal evidence; a template alone does not establish a completed run."
+      "blocker_or_action": "Team approval recorded 2026-09-12. Each formal run still requires its own complete provenance before results are reported."
     }
   },
   "post_approval_actions": [],
-  "review_note": "BLOCKED remains the review outcome. This documentation reconciliation records existing owner decisions, not independent scientific approval. The candidate remains PENDING_INDEPENDENT_SIGNOFF. AMOS eligibility is separate and still blocks external evaluation; no formal training, test access or split freeze is authorised.",
-  "record_updated": "2026-09-09",
+  "review_note": "Team methodology approval was recorded by Haley Tran on 2026-09-12 after all reviewers approved strategy-proposal.md. This PASS applies only to the MSD primary CT baseline gates documented here. AMOS CT remains a separate external-eligibility gate and no external data access is authorised by this record.",
+  "record_updated": "2026-09-12",
   "review_scope": "MSD primary CT baseline readiness; external CT eligibility requires a separate review before external evaluation."
 }
