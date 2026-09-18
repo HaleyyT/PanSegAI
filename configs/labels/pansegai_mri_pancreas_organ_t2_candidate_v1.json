@@ -1,0 +1,15 @@
+{
+  "target_version": "pansegai_mri_pancreas_organ_t2_candidate_v1",
+  "status": "PENDING_AUTHORITATIVE_CONFIRMATION",
+  "scope": "PanSegData T2 MRI candidate binary pancreas-organ target",
+  "mapping": {
+    "0": 0,
+    "1": 1
+  },
+  "labels": {
+    "background": 0,
+    "pancreas": 1
+  },
+  "formal_use": "BLOCKED until authoritative annotation semantics and independent methodology review are complete.",
+  "smoke_use": "Allowed only for a clearly labelled technical smoke run; never formal evidence."
+}
