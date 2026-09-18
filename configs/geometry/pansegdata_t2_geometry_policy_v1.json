@@ -1,8 +1,8 @@
 {
   "geometry_policy_version": "pansegdata_t2_geometry_policy_v1",
-  "status": "PENDING_REVIEW",
+  "status": "READY_FOR_TEAM_FREEZE",
   "purpose": "Prospective no-resampling policy for formal PanSegData T2 nnU-Net derivative generation.",
-  "decision": "Do not use this candidate policy for FORMAL mode until SCRUM-107/108 review freezes it.",
+  "decision": "Candidate policy is supported by the completed independent audit but remains unavailable to FORMAL mode until a named team reviewer changes status to FROZEN.",
   "tolerances": {
     "max_spacing_diff_mm": 0.0001,
     "max_origin_diff_mm": 0.05,
@@ -14,5 +14,11 @@
     "No resampling, reorientation, or header repair is performed in this preparation step.",
     "A zero mask sform code requires case-specific approved review evidence even when numerical displacement is within tolerance.",
     "NWU_0017 remains INVESTIGATE until its recorded geometry review is resolved; it must not be silently accepted or permanently rejected by a generic rule."
-  ]
+  ],
+  "case_resolution_proposal": {
+    "case_id": "NWU_0017",
+    "proposed_disposition": "ELIGIBLE_WITH_FLAG",
+    "basis": "Shape and orientation agree; maximum spacing difference is 5.57e-08 mm, origin displacement is 0 mm, maximum direction-cosine difference is 3.47e-05, and maximum physical corner displacement is 0.016103 mm. All are within the candidate thresholds. The zero mask sform is retained as a provenance flag; no header repair or resampling is permitted.",
+    "limitation": "This establishes coordinate consistency, not anatomical correctness. Final acceptance requires the named geometry/QC review record."
+  }
 }
