@@ -37,6 +37,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = [".", "src"]
 addopts = "-ra"
 markers = [
     "gpu: requires GPU hardware or GPU-specific dependencies",
