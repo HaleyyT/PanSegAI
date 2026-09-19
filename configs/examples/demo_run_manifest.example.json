@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "model": {
+    "name": "REPLACE_ME",
+    "scientific_role": "totalsegmentator_comparator|nnunet_baseline|pansegai_intervention",
+    "run_id": "REPLACE_ME",
+    "evidence_status": "EXPLORATORY|FORMAL",
+    "owner": "REPLACE_ME",
+    "independent_reviewer": "REPLACE_ME"
+  },
+  "protocol": {
+    "target_version": "pansegai_pancreas_parenchyma_ct_v1",
+    "target_mapping": {"0": 0, "1": 1, "2": 0},
+    "split_version": "msd_task07_ct_split_candidate_v1",
+    "manifest_path": "protocol/manifest.csv",
+    "manifest_sha256": "REPLACE_WITH_64_HEX_CHARACTERS",
+    "development_case_count": 223,
+    "internal_test_case_count": 56,
+    "validation_fold_counts": {"0": 75, "1": 74, "2": 74}
+  },
+  "training_or_inference": {
+    "package_versions": {"python": "REPLACE_ME", "pytorch": "REPLACE_ME"},
+    "cuda_version": "REPLACE_ME_OR_NOT_APPLICABLE",
+    "hardware": "REPLACE_ME",
+    "configuration": "REPLACE_ME",
+    "folds": [0, 1, 2],
+    "epochs": "REPLACE_ME_OR_NOT_APPLICABLE",
+    "exact_command_or_settings": "REPLACE_ME",
+    "git_commit": "REPLACE_ME",
+    "git_dirty": false
+  },
+  "artifacts": {
+    "model_bundle": {"path": "REPLACE_ME", "sha256": "REPLACE_ME"},
+    "predictions": {"path": "REPLACE_ME", "manifest_sha256": "REPLACE_ME"},
+    "per_case_metrics": {"path": "REPLACE_ME", "sha256": "REPLACE_ME"},
+    "aggregate_metrics": {"path": "REPLACE_ME", "sha256": "REPLACE_ME"}
+  },
+  "demo_case": {
+    "case_id": "pancreas_037",
+    "role": "development",
+    "prediction_fold": 1,
+    "image_sha256": "REPLACE_ME",
+    "reference_sha256": "REPLACE_ME"
+  },
+  "deviations": [],
+  "notes": "Replace all placeholders. Do not claim FORMAL while protocol approval remains pending."
+}
