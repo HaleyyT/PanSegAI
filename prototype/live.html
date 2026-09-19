@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PanSegAI · Development OOF demo</title>
+  <style>
+    :root{--ink:#101820;--muted:#5d6973;--line:#dce2e5;--paper:#fff;--wash:#f3f6f5;--teal:#147d73;--red:#c43b45;--green:#248a55}
+    *{box-sizing:border-box} body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
+    main{max-width:1050px;margin:0 auto;padding:36px 20px 60px}.top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:26px}
+    h1{font-size:25px;margin:0 0 5px}p{margin:0;color:var(--muted)}.tag{font:12px ui-monospace,monospace;border:1px solid var(--line);padding:6px 9px;background:#fff}
+    .panel{background:var(--paper);border:1px solid var(--line);padding:22px;margin-bottom:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+    label{display:block;font-weight:650;font-size:13px;margin-bottom:5px}input,select,button{width:100%;font:inherit;padding:10px;border:1px solid #bac4c9;background:#fff}
+    button{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:700;cursor:pointer;margin-top:17px}button:disabled{opacity:.5;cursor:wait}
+    .status{padding:10px 12px;background:#eef5f4;border-left:3px solid var(--teal);margin-bottom:18px}.status.bad{background:#fff0f0;border-color:var(--red)}
+    #results{display:none}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:16px 0}.metric{background:#fff;padding:15px}.metric strong{display:block;font:22px ui-monospace,monospace}.metric span{font-size:12px;color:var(--muted)}
+    .views img{width:100%;display:block;border:1px solid var(--line);margin:12px 0}.downloads{display:flex;gap:10px}.downloads a{color:var(--teal);font-weight:700}
+    .notice{font-size:13px;margin-top:12px}.ready{color:var(--green)}.not-ready{color:var(--red)}
+    @media(max-width:700px){.grid,.metrics{grid-template-columns:1fr}.top{display:block}.tag{display:inline-block;margin-top:12px}}
+  </style>
+</head>
+<body><main>
+  <div class="top"><div><h1>PanSegAI</h1><p>Pancreatic parenchyma segmentation · development out-of-fold demonstration</p></div><span class="tag">RESEARCH USE ONLY</span></div>
+  <div id="health" class="status">Checking inference configuration…</div>
+  <form id="form" class="panel">
+    <div class="grid">
+      <div><label for="case">Development case ID</label><input id="case" name="case_id" placeholder="pancreas_001" pattern="pancreas_[0-9]{3}" required></div>
+      <div><label for="device">Execution device</label><select id="device" name="device"><option value="cuda">CUDA GPU</option><option value="cpu">CPU</option></select></div>
+      <div><label for="image">Derived CT image (.nii/.nii.gz)</label><input id="image" name="image" type="file" required><p class="notice">Choose the NIfTI image even if macOS reports its type as a generic document.</p></div>
+      <div><label for="reference">Derived binary reference (.nii/.nii.gz)</label><input id="reference" name="reference" type="file" required><p class="notice">The server checks the extension, file hash and NIfTI contents before inference.</p></div>
+    </div>
+    <button id="run" type="submit">Run unseen-fold segmentation</button>
+    <p class="notice">The server validates the bundle, case role, fold, file hashes, target and geometry before publishing results. Locked-test cases are rejected.</p>
+  </form>
+  <section id="results" class="panel">
+    <h2>Segmentation evidence</h2><p id="context"></p>
+    <div class="metrics"><div class="metric"><strong id="dice">—</strong><span>Dice · n=1</span></div><div class="metric"><strong id="hd95">—</strong><span>HD95</span></div><div class="metric"><strong id="fp">—</strong><span>False-positive volume</span></div></div>
+    <div class="views"><img id="axial" alt="Five deterministic axial pancreas views"><div class="grid"><img id="coronal" alt="Coronal pancreas view"><img id="sagittal" alt="Sagittal pancreas view"></div></div>
+    <div class="downloads"><a id="mask" download>Download mask</a><a id="evidence" download>Download evidence pack</a></div>
+  </section>
+<script>
+const health=document.querySelector('#health'),form=document.querySelector('#form'),run=document.querySelector('#run'),results=document.querySelector('#results');
+async function preflight(){try{const r=await fetch('/healthz'),j=await r.json();health.className='status '+(j.inference_ready?'':'bad');health.innerHTML=j.inference_ready?`<b class="ready">Ready.</b> Run ${j.run_id}; target ${j.target_version}; evidence ${j.evidence_status}.`:`<b class="not-ready">UI-only mode.</b> ${j.configuration_error||'Start with a model bundle and split manifest to enable inference.'}`;run.disabled=!j.inference_ready}catch(e){health.className='status bad';health.textContent='Backend is unavailable.';run.disabled=true}}
+form.addEventListener('submit',async e=>{e.preventDefault();run.disabled=true;run.textContent='Running segmentation…';results.style.display='none';health.className='status';health.textContent='Validating inputs and running the assigned unseen fold. This can take several minutes.';try{const r=await fetch('/api/demo',{method:'POST',body:new FormData(form)}),j=await r.json();if(!r.ok)throw new Error(j.detail||'Inference failed');document.querySelector('#dice').textContent=j.metrics.dice.toFixed(4);document.querySelector('#hd95').textContent=j.metrics.hd95_mm_display;document.querySelector('#fp').textContent=j.metrics.false_positive_volume_ml.toFixed(3)+' mL';document.querySelector('#context').textContent=`${j.metrics.case_id} · OOF fold ${j.metrics.prediction_fold} · ${j.metrics.target_version}`;for(const k of ['axial','coronal','sagittal'])document.querySelector('#'+k).src=j.overlays[k]+'?v='+Date.now();document.querySelector('#mask').href=j.prediction_url;document.querySelector('#evidence').href=j.evidence_zip_url;results.style.display='block';health.textContent='Inference and evidence generation completed successfully.'}catch(err){health.className='status bad';health.textContent=err.message}finally{run.disabled=false;run.textContent='Run unseen-fold segmentation'}});
+preflight();
+</script></main></body></html>
