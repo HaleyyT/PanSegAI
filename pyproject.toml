@@ -22,11 +22,20 @@ pansegai = "pansegai.cli.main:main"
 
 [project.optional-dependencies]
 dev = [
+    "httpx>=0.28,<1",
     "pytest>=8.0",
     "pytest-cov>=5.0",
 ]
 inference = [
     "TotalSegmentator==2.18.0",
+]
+nnunet = [
+    "nnunetv2>=2.5,<3",
+]
+web = [
+    "fastapi>=0.115,<1",
+    "python-multipart>=0.0.20,<1",
+    "uvicorn>=0.34,<1",
 ]
 
 [tool.setuptools]
