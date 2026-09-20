@@ -1,46 +1,2154 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>PanSegAI · Development OOF demo</title>
-  <style>
-    :root{--ink:#101820;--muted:#5d6973;--line:#dce2e5;--paper:#fff;--wash:#f3f6f5;--teal:#147d73;--red:#c43b45;--green:#248a55}
-    *{box-sizing:border-box} body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif}
-    main{max-width:1050px;margin:0 auto;padding:36px 20px 60px}.top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:26px}
-    h1{font-size:25px;margin:0 0 5px}p{margin:0;color:var(--muted)}.tag{font:12px ui-monospace,monospace;border:1px solid var(--line);padding:6px 9px;background:#fff}
-    .panel{background:var(--paper);border:1px solid var(--line);padding:22px;margin-bottom:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
-    label{display:block;font-weight:650;font-size:13px;margin-bottom:5px}input,select,button{width:100%;font:inherit;padding:10px;border:1px solid #bac4c9;background:#fff}
-    button{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:700;cursor:pointer;margin-top:17px}button:disabled{opacity:.5;cursor:wait}
-    .status{padding:10px 12px;background:#eef5f4;border-left:3px solid var(--teal);margin-bottom:18px}.status.bad{background:#fff0f0;border-color:var(--red)}
-    #results{display:none}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:16px 0}.metric{background:#fff;padding:15px}.metric strong{display:block;font:22px ui-monospace,monospace}.metric span{font-size:12px;color:var(--muted)}
-    .views img{width:100%;display:block;border:1px solid var(--line);margin:12px 0}.downloads{display:flex;gap:10px}.downloads a{color:var(--teal);font-weight:700}
-    .notice{font-size:13px;margin-top:12px}.ready{color:var(--green)}.not-ready{color:var(--red)}
-    @media(max-width:700px){.grid,.metrics{grid-template-columns:1fr}.top{display:block}.tag{display:inline-block;margin-top:12px}}
-  </style>
-</head>
-<body><main>
-  <div class="top"><div><h1>PanSegAI</h1><p>Pancreatic parenchyma segmentation · development out-of-fold demonstration</p></div><span class="tag">RESEARCH USE ONLY</span></div>
-  <div id="health" class="status">Checking inference configuration…</div>
-  <form id="form" class="panel">
-    <div class="grid">
-      <div><label for="case">Development case ID</label><input id="case" name="case_id" placeholder="pancreas_001" pattern="pancreas_[0-9]{3}" required></div>
-      <div><label for="device">Execution device</label><select id="device" name="device"><option value="cuda">CUDA GPU</option><option value="cpu">CPU</option></select></div>
-      <div><label for="image">Derived CT image (.nii/.nii.gz)</label><input id="image" name="image" type="file" required><p class="notice">Choose the NIfTI image even if macOS reports its type as a generic document.</p></div>
-      <div><label for="reference">Derived binary reference (.nii/.nii.gz)</label><input id="reference" name="reference" type="file" required><p class="notice">The server checks the extension, file hash and NIfTI contents before inference.</p></div>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="PanSegAI research console for reproducible pancreas segmentation review.">
+    <title>
+      PanSegAI | Research Console
+    </title>
+    <link rel="stylesheet" href="live.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <nav class="rail" aria-label="Primary navigation">
+        <a class="brand-mark" href="#segmentation" aria-label="PanSegAI home">
+          <span>
+            Pan
+          </span>
+          <span>
+            AI
+          </span>
+        </a>
+        <div class="nav-group">
+          <button class="nav-button" type="button" data-view="overview" aria-current="false">
+            <span class="nav-glyph">
+              ▣
+            </span>
+            <span class="nav-label">
+              Overview
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="cases" aria-current="false">
+            <span class="nav-glyph">
+              ◫
+            </span>
+            <span class="nav-label">
+              Cases
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="segmentation" aria-current="page">
+            <span class="nav-glyph">
+              ◎
+            </span>
+            <span class="nav-label">
+              Segmentation
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="experiments" aria-current="false">
+            <span class="nav-glyph">
+              ⌁
+            </span>
+            <span class="nav-label">
+              Experiments
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="generalisation" aria-current="false">
+            <span class="nav-glyph">
+              ◇
+            </span>
+            <span class="nav-label">
+              Generalisation
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="qc" aria-current="false">
+            <span class="nav-glyph">
+              ✓
+            </span>
+            <span class="nav-label">
+              Quality Control
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="provenance" aria-current="false">
+            <span class="nav-glyph">
+              ⌘
+            </span>
+            <span class="nav-label">
+              Provenance
+            </span>
+          </button>
+        </div>
+        <div class="nav-group">
+          <button class="nav-button" type="button" data-view="cases" aria-current="false">
+            <span class="nav-glyph">
+              ◌
+            </span>
+            <span class="nav-label">
+              Dataset
+            </span>
+          </button>
+          <button class="nav-button" type="button" data-view="experiments" aria-current="false">
+            <span class="nav-glyph">
+              ⌂
+            </span>
+            <span class="nav-label">
+              Model
+            </span>
+          </button>
+        </div>
+        <div class="rail-footer">
+          <span class="rail-version">
+            v0.8.0
+          </span>
+        </div>
+      </nav>
+      <div class="app-column">
+        <header class="topbar">
+          <div class="topbar-brand">
+            <div class="topbar-title">
+              PanSegAI
+            </div>
+            <div class="topbar-subtitle">
+              Pancreas Segmentation Research Platform
+            </div>
+          </div>
+          <div class="context-pills" aria-label="Active research context">
+            <span class="context-pill">
+              <strong>
+                Dataset
+              </strong>
+              MSD Task07
+            </span>
+            <span class="context-pill">
+              <strong>
+                Split
+              </strong>
+              Development
+            </span>
+            <span class="context-pill">
+              <strong>
+                Model
+              </strong>
+              <span id="topModel">
+                PanSegAI / Fold 0
+              </span>
+            </span>
+            <span class="context-pill locked">
+              <strong>
+                Protocol
+              </strong>
+              v1.0 LOCKED
+            </span>
+          </div>
+          <div class="top-actions">
+            <button class="icon-button" id="searchButton" type="button" aria-label="Search cases" title="Search cases">
+              <span class="button-glyph">
+                ⌕
+              </span>
+            </button>
+            <button class="icon-button" id="exportButton" type="button" aria-label="Export evidence" title="Export evidence">
+              <span class="button-glyph">
+                ⇩
+              </span>
+            </button>
+            <button class="icon-button" id="helpButton" type="button" aria-label="Open help" title="Help">
+              <span class="button-glyph">
+                ?
+              </span>
+            </button>
+            <button class="user-button" type="button" aria-label="Researcher profile">
+              <span class="avatar">
+                HT
+              </span>
+              <span class="user-name">
+                Researcher
+              </span>
+            </button>
+          </div>
+        </header>
+        <main class="content">
+          <section class="screen active" data-screen="segmentation" aria-labelledby="segmentation-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Segmentation Workbench / Case review
+                </div>
+                <h1 id="segmentation-title">
+                  pancreas_094
+                </h1>
+                <p class="page-description">
+                  Inspect the prediction, quantify the boundary error, and trace this result back to its development protocol.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge">
+                  DEMO PREVIEW
+                </span>
+                <button class="button" id="openCasesButton" type="button">
+                  <span class="button-glyph">
+                    ◫
+                  </span>
+                  Browse cases
+                </button>
+                <button class="button primary" id="focusRunButton" type="button">
+                  <span class="button-glyph">
+                    ◎
+                  </span>
+                  Run inference
+                </button>
+              </div>
+            </div>
+            <div class="workbench-grid">
+              <div class="viewer-column">
+                <section class="viewer-shell" aria-labelledby="viewer-title">
+                  <div class="viewer-toolbar">
+                    <div class="viewer-title">
+                      <strong id="viewer-title">
+                        AXIAL CT
+                      </strong>
+                      <span id="viewerSubtitle">
+                        Slice 42 of 113 / prediction overlay
+                      </span>
+                    </div>
+                    <div class="viewer-tools" aria-label="Viewer tools">
+                      <button class="viewer-tool" type="button" data-viewer-action="window" aria-label="Window and level" title="Window and level">
+                        ◐
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="zoom" aria-label="Zoom" title="Zoom">
+                        ＋
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="crosshair" aria-label="Toggle crosshair" title="Crosshair">
+                        ┼
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="measure" aria-label="Toggle measure" title="Measure">
+                        ↔
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="reset" aria-label="Reset viewer" title="Reset">
+                        ↺
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="fullscreen" aria-label="Full screen viewer" title="Full screen">
+                        □
+                      </button>
+                    </div>
+                  </div>
+                  <div class="viewer-stage" id="viewerStage">
+                    <div class="image-frame" id="imageFrame">
+                      <img id="viewerBase" src="assets/amos_slice_plain.png" alt="Axial CT preview slice for pancreas_094">
+                      <img id="viewerOverlay" src="assets/amos_slice_mask_overlay.png" alt="Pancreas segmentation overlay">
+                      <div class="measure-line" aria-hidden="true">
+                      </div>
+                    </div>
+                    <div class="viewer-hud">
+                      <div class="hud-stack">
+                        <span class="hud-chip">
+                          L
+                        </span>
+                        <span class="hud-chip">
+                          R
+                        </span>
+                      </div>
+                      <div class="hud-stack">
+                        <span class="hud-chip" id="viewerMode">
+                          PANSEGAI PREDICTION
+                        </span>
+                        <span class="hud-chip">
+                          WINDOW 40 / 400
+                        </span>
+                      </div>
+                    </div>
+                    <div class="viewer-legend" id="viewerLegend" aria-label="Segmentation legend">
+                      <div class="legend-row">
+                        <span class="legend-swatch prediction">
+                        </span>
+                        Prediction
+                      </div>
+                      <div class="legend-row">
+                        <span class="legend-swatch reference">
+                        </span>
+                        Reference
+                      </div>
+                    </div>
+                  </div>
+                  <div class="viewer-footer">
+                    <span>
+                      <strong>
+                        CT
+                      </strong>
+                      / PANCREAS TARGET / RAS
+                    </span>
+                    <span class="layer-summary">
+                      <span>
+                        <i class="legend-swatch prediction">
+                        </i>
+                        PanSegAI
+                      </span>
+                      <span id="overlayState">
+                        42% opacity
+                      </span>
+                    </span>
+                  </div>
+                </section>
+                <section class="slice-card" aria-labelledby="slice-title">
+                  <div class="slice-topline">
+                    <span class="section-label" id="slice-title">
+                      Slice navigation
+                    </span>
+                    <span class="slice-readout">
+                      <strong id="sliceValue">
+                        42
+                      </strong>
+                      /
+                      <span id="sliceTotal">
+                        113
+                      </span>
+                    </span>
+                  </div>
+                  <div class="slice-range">
+                    <input id="sliceSlider" type="range" min="1" max="113" value="42" aria-label="Select CT slice">
+                    <div class="range-markers">
+                      <span>
+                        1
+                      </span>
+                      <span>
+                        pancreas area by slice
+                      </span>
+                      <span>
+                        113
+                      </span>
+                    </div>
+                  </div>
+                  <div class="profile" id="profile" role="img" aria-label="Pancreas area profile across the volume">
+                  </div>
+                  <div class="profile-legend">
+                    <span>
+                      <i class="selected">
+                      </i>
+                      selected slice
+                    </span>
+                    <span>
+                      <i>
+                      </i>
+                      low area
+                    </span>
+                    <span>
+                      <i class="flagged">
+                      </i>
+                      disagreement review
+                    </span>
+                  </div>
+                </section>
+                <div class="lower-grid">
+                  <section class="setup-card" id="inferenceSetup" aria-labelledby="setup-title">
+                    <div class="card-head">
+                      <div>
+                        <h2 id="setup-title">
+                          Run development inference
+                        </h2>
+                        <p>
+                          Upload the exact image and binary reference used by the frozen OOF protocol.
+                        </p>
+                      </div>
+                      <span class="section-label">
+                        Input contract
+                      </span>
+                    </div>
+                    <form id="form">
+                      <div class="form-grid">
+                        <div class="field">
+                          <label for="case">
+                            Development case ID
+                          </label>
+                          <input id="case" name="case_id" value="pancreas_094" placeholder="pancreas_001" pattern="pancreas_[0-9]{3}" required>
+                          <p class="field-help">
+                            Development cohort only. Locked-test cases are rejected.
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="model">
+                            Evaluation lane
+                          </label>
+                          <select id="model" name="model">
+                            <option value="totalsegmentator">
+                              TotalSegmentator
+                            </option>
+                            <option value="nnunet">
+                              Standard nnU-Net
+                            </option>
+                            <option value="pansegai" selected>
+                              PanSegAI improvement
+                            </option>
+                          </select>
+                          <p class="field-help">
+                            Same approved cohort, folds, target, and evaluation protocol.
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="device">
+                            Execution device
+                          </label>
+                          <select id="device" name="device">
+                            <option value="cuda">
+                              CUDA GPU
+                            </option>
+                            <option value="cpu">
+                              CPU
+                            </option>
+                          </select>
+                          <p class="field-help">
+                            Recorded in the evidence pack.
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="image">
+                            Derived CT image
+                          </label>
+                          <label class="file-control" id="imageControl" for="image">
+                            <strong id="imageName">
+                              Choose .nii or .nii.gz
+                            </strong>
+                            <span>
+                              Browse
+                            </span>
+                          </label>
+                          <input id="image" name="image" type="file" accept=".nii,.nii.gz" hidden required>
+                          <p class="field-help">
+                            Use the audited derived image, not the source archive.
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="reference">
+                            Derived binary reference
+                          </label>
+                          <label class="file-control" id="referenceControl" for="reference">
+                            <strong id="referenceName">
+                              Choose .nii or .nii.gz
+                            </strong>
+                            <span>
+                              Browse
+                            </span>
+                          </label>
+                          <input id="reference" name="reference" type="file" accept=".nii,.nii.gz" hidden required>
+                          <p class="field-help">
+                            Required for Dice and HD95 evaluation.
+                          </p>
+                        </div>
+                      </div>
+                      <div class="setup-actions">
+                        <div class="preflight preview" id="health">
+                          <span class="preflight-mark">
+                          </span>
+                          <span id="healthText">
+                            Static preview. Start the local web server to enable inference.
+                          </span>
+                        </div>
+                        <button class="button primary" id="run" type="submit" disabled>
+                          Run unseen-fold segmentation
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                  <aside class="notice-card">
+                    <h3>
+                      Research boundary
+                    </h3>
+                    <p>
+                      <strong>
+                        RESEARCH USE ONLY.
+                      </strong>
+                      PanSegAI is a research demonstration, not a clinical service. Metrics describe this development case and must not be interpreted as a diagnosis.
+                    </p>
+                    <div class="notice-meta">
+                      <span>
+                        Measured: Dice / HD95
+                      </span>
+                      <span>
+                        Development OOF
+                      </span>
+                      <span>
+                        Protocol locked
+                      </span>
+                    </div>
+                  </aside>
+                </div>
+                <section class="loading-panel" id="loadingPanel" hidden aria-live="polite">
+                  <div class="loading-title">
+                    <strong>
+                      PanSegAI inference
+                    </strong>
+                    <span id="loadingStatus">
+                      Validating input bundle
+                    </span>
+                  </div>
+                  <div class="loading-steps">
+                    <div class="loading-step active" id="stepPreprocess">
+                      <span class="step-mark">
+                        1
+                      </span>
+                      Preprocessing volume
+                    </div>
+                    <div class="loading-step" id="stepInference">
+                      <span class="step-mark">
+                        2
+                      </span>
+                      Volume inference
+                    </div>
+                    <div class="loading-step" id="stepPostprocess">
+                      <span class="step-mark">
+                        3
+                      </span>
+                      Post-processing and metrics
+                    </div>
+                  </div>
+                </section>
+              </div>
+              <aside class="inspector" aria-label="Case analysis">
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Performance
+                    </h2>
+                    <span id="metricState">
+                      Preview values
+                    </span>
+                  </div>
+                  <dl class="metric-stack">
+                    <div class="metric-item primary">
+                      <dt>
+                        Dice
+                      </dt>
+                      <dd id="dice">
+                        0.872
+                      </dd>
+                    </div>
+                    <div class="metric-item">
+                      <dt>
+                        HD95
+                      </dt>
+                      <dd id="hd95">
+                        3.21
+                        <small>
+                          mm
+                        </small>
+                      </dd>
+                    </div>
+                    <div class="metric-item">
+                      <dt>
+                        NSD
+                      </dt>
+                      <dd id="nsd">
+                        0.914
+                      </dd>
+                    </div>
+                    <div class="metric-item">
+                      <dt>
+                        IoU
+                      </dt>
+                      <dd id="iou">
+                        0.773
+                      </dd>
+                    </div>
+                  </dl>
+                  <p class="metric-context">
+                    <strong id="percentile">
+                      82nd percentile
+                    </strong>
+                    within the MSD development cohort. Preview values are replaced by server metrics after a successful run.
+                  </p>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Morphology
+                    </h2>
+                    <span>
+                      Calculated
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Reference volume
+                      </span>
+                      <span id="referenceVolume">
+                        74.8 cm³
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Predicted volume
+                      </span>
+                      <span id="predictionVolume">
+                        76.4 cm³
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Volume error
+                      </span>
+                      <span class="positive" id="volumeError">
+                        +2.1%
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Components
+                      </span>
+                      <span id="components">
+                        1
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Predicted voxels
+                      </span>
+                      <span id="voxels">
+                        18,943
+                      </span>
+                    </div>
+                  </div>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Segmentation difference
+                    </h2>
+                    <span>
+                      Slice-level
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Error volume
+                      </span>
+                      <span id="errorVolume">
+                        5.4 cm³
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Largest FP region
+                      </span>
+                      <span id="largestFp">
+                        1.1 cm³
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Largest FN region
+                      </span>
+                      <span id="largestFn">
+                        0.8 cm³
+                      </span>
+                    </div>
+                  </div>
+                  <div class="insight" style="margin-top:14px">
+                    <div class="insight-title">
+                      Boundary under-segmentation
+                    </div>
+                    <p>
+                      Largest local deviation is concentrated in the pancreatic head. This is a research annotation, not a clinical finding.
+                    </p>
+                    <span class="insight-tag">
+                      Heuristic / moderate
+                    </span>
+                  </div>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Case metadata
+                    </h2>
+                    <span>
+                      Source record
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Case
+                      </span>
+                      <span class="mono" id="metadataCase">
+                        pancreas_094
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Dataset
+                      </span>
+                      <span>
+                        MSD Task07
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Modality
+                      </span>
+                      <span>
+                        CT
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Spacing
+                      </span>
+                      <span>
+                        0.78 × 0.78 × 2.50 mm
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Orientation
+                      </span>
+                      <span>
+                        RAS
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Split
+                      </span>
+                      <span>
+                        Development
+                      </span>
+                    </div>
+                  </div>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Model
+                    </h2>
+                    <span>
+                      Reproducibility
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Selected lane
+                      </span>
+                      <span id="selectedLane">
+                        PanSegAI
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Checkpoint
+                      </span>
+                      <span>
+                        fold0_best
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Architecture
+                      </span>
+                      <span>
+                        nnU-Net-derived
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Target
+                      </span>
+                      <span>
+                        Pancreas parenchyma
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Inference
+                      </span>
+                      <span>
+                        GPU
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Runtime
+                      </span>
+                      <span id="runtime">
+                        18.4 s
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              </aside>
+            </div>
+          </section>
+          <section class="screen" data-screen="overview" aria-labelledby="overview-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Experiment overview / Frozen protocol
+                </div>
+                <h1 id="overview-title">
+                  Research console
+                </h1>
+                <p class="page-description">
+                  A cohort-level view of segmentation quality, external-domain behaviour, and cases requiring review.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge">
+                  DEMO COHORT SNAPSHOT
+                </span>
+                <button class="button" data-view="provenance" type="button">
+                  View protocol
+                </button>
+              </div>
+            </div>
+            <div class="metrics-strip">
+              <div class="strip-metric">
+                <div class="strip-label">
+                  Cases
+                </div>
+                <div class="strip-value">
+                  223
+                </div>
+                <div class="strip-note">
+                  Development cohort
+                </div>
+              </div>
+              <div class="strip-metric">
+                <div class="strip-label">
+                  Mean Dice
+                </div>
+                <div class="strip-value">
+                  0.842
+                </div>
+                <div class="strip-note">
+                  Case-level mean
+                </div>
+              </div>
+              <div class="strip-metric">
+                <div class="strip-label">
+                  Median HD95
+                </div>
+                <div class="strip-value">
+                  4.16 mm
+                </div>
+                <div class="strip-note">
+                  Boundary distance
+                </div>
+              </div>
+              <div class="strip-metric">
+                <div class="strip-label">
+                  NSD
+                </div>
+                <div class="strip-value">
+                  0.901
+                </div>
+                <div class="strip-note">
+                  Surface agreement
+                </div>
+              </div>
+              <div class="strip-metric">
+                <div class="strip-label">
+                  External delta
+                </div>
+                <div class="strip-value delta">
+                  -0.073
+                </div>
+                <div class="strip-note">
+                  Dice generalisation gap
+                </div>
+              </div>
+            </div>
+            <div class="dashboard-grid">
+              <section class="chart-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Performance distribution
+                    </h2>
+                    <p>
+                      Development cohort snapshot by case-level metric.
+                    </p>
+                  </div>
+                  <div class="segmented">
+                    <button class="segment-button active" type="button">
+                      Dice
+                    </button>
+                    <button class="segment-button" type="button">
+                      HD95
+                    </button>
+                    <button class="segment-button" type="button">
+                      NSD
+                    </button>
+                  </div>
+                </div>
+                <div class="distribution">
+                  <div class="distribution-axis">
+                    <span>
+                      1.0
+                    </span>
+                    <span>
+                      .8
+                    </span>
+                    <span>
+                      .6
+                    </span>
+                    <span>
+                      .4
+                    </span>
+                  </div>
+                  <div class="distribution-plot">
+                    <span class="whisker">
+                    </span>
+                    <span class="box">
+                      <span class="median">
+                      </span>
+                    </span>
+                  </div>
+                  <div class="distribution-label">
+                    <strong>
+                      0.842
+                    </strong>
+                    mean Dice
+                  </div>
+                  <div class="axis-labels">
+                    <span>
+                      .40
+                    </span>
+                    <span>
+                      .60
+                    </span>
+                    <span>
+                      .80
+                    </span>
+                    <span>
+                      1.00
+                    </span>
+                  </div>
+                </div>
+                <p class="table-note">
+                  The distribution is more informative than a single headline number. Filter by model, site, volume quartile, or slice thickness when cohort data is connected.
+                </p>
+              </section>
+              <section class="chart-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Generalisation
+                    </h2>
+                    <p>
+                      Internal and external cohort comparison.
+                    </p>
+                  </div>
+                  <span class="section-label">
+                    Dice
+                  </span>
+                </div>
+                <div class="domain-list">
+                  <div class="domain-item">
+                    <div class="domain-topline">
+                      <span>
+                        MSD Task07 / Internal CT
+                      </span>
+                      <strong>
+                        0.842
+                      </strong>
+                    </div>
+                    <div class="domain-track">
+                      <div class="domain-fill" style="width:84.2%">
+                      </div>
+                    </div>
+                    <div class="domain-foot">
+                      Development cohort
+                    </div>
+                  </div>
+                  <div class="domain-item">
+                    <div class="domain-topline">
+                      <span>
+                        AMOS / External CT
+                      </span>
+                      <strong>
+                        0.769
+                      </strong>
+                    </div>
+                    <div class="domain-track">
+                      <div class="domain-fill external" style="width:76.9%">
+                      </div>
+                    </div>
+                    <div class="domain-foot">
+                      External domain, held out
+                    </div>
+                  </div>
+                  <div class="domain-item">
+                    <div class="domain-topline">
+                      <span>
+                        MRI cohort
+                      </span>
+                      <strong>
+                        Not evaluated
+                      </strong>
+                    </div>
+                    <div class="domain-track">
+                      <div class="domain-fill mri" style="width:17%">
+                      </div>
+                    </div>
+                    <div class="domain-foot">
+                      Separate modality pipeline
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="table-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Model comparison
+                    </h2>
+                    <p>
+                      Same cohort, folds, target, and evaluation protocol.
+                    </p>
+                  </div>
+                  <button class="button" data-view="experiments" type="button">
+                    Open experiment
+                  </button>
+                </div>
+                <div class="model-lanes">
+                  <article class="model-lane">
+                    <span class="lane-kicker">
+                      External baseline
+                    </span>
+                    <h3>
+                      TotalSegmentator
+                    </h3>
+                    <p>
+                      Pretrained comparator for the approved development cohort.
+                    </p>
+                    <span class="lane-tag">
+                      Comparator
+                    </span>
+                  </article>
+                  <article class="model-lane">
+                    <span class="lane-kicker">
+                      Trained baseline
+                    </span>
+                    <h3>
+                      Standard nnU-Net
+                    </h3>
+                    <p>
+                      Baseline trained under the same split and target.
+                    </p>
+                    <span class="lane-tag">
+                      Baseline
+                    </span>
+                  </article>
+                  <article class="model-lane selected">
+                    <span class="lane-kicker">
+                      Controlled change
+                    </span>
+                    <h3>
+                      PanSegAI improvement
+                    </h3>
+                    <p>
+                      One changed component, evaluated without changing the protocol.
+                    </p>
+                    <span class="lane-tag">
+                      Selected lane
+                    </span>
+                  </article>
+                </div>
+                <div style="height:18px">
+                </div>
+                <div class="table-scroll">
+                  <table class="model-table">
+                    <thead>
+                      <tr>
+                        <th>
+                          Model
+                        </th>
+                        <th>
+                          Dice
+                        </th>
+                        <th>
+                          HD95
+                        </th>
+                        <th>
+                          NSD
+                        </th>
+                        <th>
+                          External Dice
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="current">
+                        <td>
+                          PanSegAI
+                        </td>
+                        <td>
+                          0.842
+                        </td>
+                        <td>
+                          4.16
+                        </td>
+                        <td>
+                          0.901
+                        </td>
+                        <td>
+                          0.769
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          nnU-Net
+                        </td>
+                        <td>
+                          0.831
+                        </td>
+                        <td>
+                          4.82
+                        </td>
+                        <td>
+                          0.889
+                        </td>
+                        <td>
+                          0.741
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          TotalSegmentator
+                        </td>
+                        <td>
+                          0.615
+                        </td>
+                        <td>
+                          9.21
+                        </td>
+                        <td>
+                          0.702
+                        </td>
+                        <td>
+                          Not evaluated
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="table-note">
+                  Numbers shown are demonstration snapshot values. Formal comparison should include confidence intervals and case-level distributions.
+                </p>
+              </section>
+              <section class="table-panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Cases requiring review
+                    </h2>
+                    <p>
+                      Development cases selected for research inspection.
+                    </p>
+                  </div>
+                  <button class="button" data-view="qc" type="button">
+                    Quality control
+                  </button>
+                </div>
+                <div class="review-list">
+                  <div class="review-row">
+                    <div>
+                      <div class="review-case">
+                        pancreas_410
+                      </div>
+                      <div class="review-issue">
+                        HD95 above cohort review threshold
+                      </div>
+                    </div>
+                    <div class="review-value">
+                      8.74 mm
+                    </div>
+                  </div>
+                  <div class="review-row">
+                    <div>
+                      <div class="review-case">
+                        pancreas_409
+                      </div>
+                      <div class="review-issue">
+                        Label component topology flag
+                      </div>
+                    </div>
+                    <div class="review-value">
+                      Review
+                    </div>
+                  </div>
+                  <div class="review-row">
+                    <div>
+                      <div class="review-case">
+                        pancreas_074
+                      </div>
+                      <div class="review-issue">
+                        Low Dice with boundary deviation
+                      </div>
+                    </div>
+                    <div class="review-value">
+                      0.612
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="chart-panel wide">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Dice versus pancreas volume
+                    </h2>
+                    <p>
+                      Use cohort plots to identify volume-associated failure patterns.
+                    </p>
+                  </div>
+                  <span class="section-label">
+                    x volume / y Dice
+                  </span>
+                </div>
+                <div class="scatter-wrap">
+                  <span class="chart-axis-y">
+                    Dice
+                  </span>
+                  <span class="scatter-point" style="left:12%;bottom:31%" title="pancreas_074 / Dice 0.612">
+                  </span>
+                  <span class="scatter-point alert" style="left:19%;bottom:42%" title="pancreas_118 / Dice 0.658">
+                  </span>
+                  <span class="scatter-point" style="left:28%;bottom:57%" title="pancreas_205 / Dice 0.721">
+                  </span>
+                  <span class="scatter-point" style="left:39%;bottom:63%" title="pancreas_094 / Dice 0.872">
+                  </span>
+                  <span class="scatter-point" style="left:47%;bottom:71%" title="pancreas_271 / Dice 0.901">
+                  </span>
+                  <span class="scatter-point alert" style="left:58%;bottom:52%" title="pancreas_410 / Dice 0.644">
+                  </span>
+                  <span class="scatter-point" style="left:68%;bottom:81%" title="pancreas_133 / Dice 0.918">
+                  </span>
+                  <span class="scatter-point" style="left:79%;bottom:74%" title="pancreas_188 / Dice 0.889">
+                  </span>
+                  <span class="scatter-point" style="left:88%;bottom:85%" title="pancreas_052 / Dice 0.934">
+                  </span>
+                </div>
+                <div class="chart-axis-x">
+                  <span>
+                    small volume
+                  </span>
+                  <span>
+                    pancreas volume
+                  </span>
+                  <span>
+                    large volume
+                  </span>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section class="screen" data-screen="cases" aria-labelledby="cases-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Case explorer / Development cohort
+                </div>
+                <h1 id="cases-title">
+                  Cases
+                </h1>
+                <p class="page-description">
+                  Search, filter, and open a case directly in the segmentation workbench.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge">
+                  223 CASES
+                </span>
+              </div>
+            </div>
+            <section class="table-panel">
+              <div class="toolbar-row">
+                <div class="filter-bar">
+                  <input class="filter-input" id="caseSearch" type="search" placeholder="Search case ID" aria-label="Search case ID">
+                  <select class="select-filter" aria-label="Filter by quality control">
+                    <option>
+                      All QC states
+                    </option>
+                    <option>
+                      Pass
+                    </option>
+                    <option>
+                      Review
+                    </option>
+                    <option>
+                      Investigate
+                    </option>
+                  </select>
+                  <select class="select-filter" aria-label="Filter by dataset">
+                    <option>
+                      MSD Task07
+                    </option>
+                    <option>
+                      AMOS
+                    </option>
+                    <option>
+                      MRI cohort
+                    </option>
+                  </select>
+                </div>
+                <button class="button" id="clearFilters" type="button">
+                  Clear filters
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table" id="caseTable">
+                  <thead>
+                    <tr>
+                      <th>
+                        Case
+                      </th>
+                      <th>
+                        Dataset
+                      </th>
+                      <th>
+                        Split
+                      </th>
+                      <th>
+                        Dice
+                      </th>
+                      <th>
+                        HD95
+                      </th>
+                      <th>
+                        NSD
+                      </th>
+                      <th>
+                        Volume
+                      </th>
+                      <th>
+                        Spacing
+                      </th>
+                      <th>
+                        QC
+                      </th>
+                      <th>
+                        Model
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr data-case="pancreas_094">
+                      <td>
+                        pancreas_094
+                      </td>
+                      <td>
+                        MSD Task07
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        0.872
+                      </td>
+                      <td class="mono">
+                        3.21 mm
+                      </td>
+                      <td class="mono">
+                        0.914
+                      </td>
+                      <td class="mono">
+                        76.4 cm³
+                      </td>
+                      <td class="mono">
+                        0.78 / 2.50
+                      </td>
+                      <td>
+                        <span class="status-badge pass">
+                          Pass
+                        </span>
+                      </td>
+                      <td>
+                        PanSegAI
+                      </td>
+                    </tr>
+                    <tr data-case="pancreas_410">
+                      <td>
+                        pancreas_410
+                      </td>
+                      <td>
+                        MSD Task07
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        0.644
+                      </td>
+                      <td class="mono">
+                        8.74 mm
+                      </td>
+                      <td class="mono">
+                        0.701
+                      </td>
+                      <td class="mono">
+                        42.1 cm³
+                      </td>
+                      <td class="mono">
+                        0.70 / 1.00
+                      </td>
+                      <td>
+                        <span class="status-badge investigate">
+                          Investigate
+                        </span>
+                      </td>
+                      <td>
+                        PanSegAI
+                      </td>
+                    </tr>
+                    <tr data-case="pancreas_409">
+                      <td>
+                        pancreas_409
+                      </td>
+                      <td>
+                        MSD Task07
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        0.713
+                      </td>
+                      <td class="mono">
+                        5.91 mm
+                      </td>
+                      <td class="mono">
+                        0.824
+                      </td>
+                      <td class="mono">
+                        83.6 cm³
+                      </td>
+                      <td class="mono">
+                        0.79 / 0.70
+                      </td>
+                      <td>
+                        <span class="status-badge review">
+                          Review
+                        </span>
+                      </td>
+                      <td>
+                        PanSegAI
+                      </td>
+                    </tr>
+                    <tr data-case="pancreas_074">
+                      <td>
+                        pancreas_074
+                      </td>
+                      <td>
+                        MSD Task07
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        0.612
+                      </td>
+                      <td class="mono">
+                        7.38 mm
+                      </td>
+                      <td class="mono">
+                        0.693
+                      </td>
+                      <td class="mono">
+                        35.8 cm³
+                      </td>
+                      <td class="mono">
+                        0.78 / 2.50
+                      </td>
+                      <td>
+                        <span class="status-badge review">
+                          Review
+                        </span>
+                      </td>
+                      <td>
+                        PanSegAI
+                      </td>
+                    </tr>
+                    <tr data-case="pancreas_133">
+                      <td>
+                        pancreas_133
+                      </td>
+                      <td>
+                        MSD Task07
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        0.918
+                      </td>
+                      <td class="mono">
+                        2.08 mm
+                      </td>
+                      <td class="mono">
+                        0.956
+                      </td>
+                      <td class="mono">
+                        101.2 cm³
+                      </td>
+                      <td class="mono">
+                        0.78 / 1.25
+                      </td>
+                      <td>
+                        <span class="status-badge pass">
+                          Pass
+                        </span>
+                      </td>
+                      <td>
+                        PanSegAI
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="table-note">
+                Select a row to open the case. Preview rows use the Week 8 demonstration snapshot until a cohort endpoint is connected.
+              </p>
+            </section>
+          </section>
+          <section class="screen" data-screen="experiments" aria-labelledby="experiments-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Experiment registry / Controlled comparisons
+                </div>
+                <h1 id="experiments-title">
+                  Experiments
+                </h1>
+                <p class="page-description">
+                  Keep model checkpoints, target definitions, and evaluation protocol attached to every result.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge">
+                  PROTOCOL LOCKED
+                </span>
+              </div>
+            </div>
+            <div class="dashboard-grid">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      EXP-CT-017
+                    </h2>
+                    <p>
+                      PanSegAI development OOF evaluation
+                    </p>
+                  </div>
+                  <span class="status-badge pass">
+                    Complete
+                  </span>
+                </div>
+                <dl class="info-grid">
+                  <div class="info-item">
+                    <dt>
+                      Dataset
+                    </dt>
+                    <dd>
+                      MSD Task07
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Split
+                    </dt>
+                    <dd>
+                      Development
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Target
+                    </dt>
+                    <dd>
+                      Pancreas parenchyma
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Checkpoint
+                    </dt>
+                    <dd>
+                      fold0_best
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Evaluation
+                    </dt>
+                    <dd>
+                      Dice / HD95 / NSD
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Created
+                    </dt>
+                    <dd>
+                      2026-09-19
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Three model lanes
+                    </h2>
+                    <p>
+                      Same approved development cohort and evaluation contract.
+                    </p>
+                  </div>
+                </div>
+                <div class="model-lanes">
+                  <article class="model-lane">
+                    <span class="lane-kicker">
+                      Pretrained external
+                    </span>
+                    <h3>
+                      TotalSegmentator
+                    </h3>
+                    <p>
+                      Comparator model.
+                    </p>
+                    <span class="lane-tag">
+                      Comparator
+                    </span>
+                  </article>
+                  <article class="model-lane">
+                    <span class="lane-kicker">
+                      Trained baseline
+                    </span>
+                    <h3>
+                      Standard nnU-Net
+                    </h3>
+                    <p>
+                      Baseline model.
+                    </p>
+                    <span class="lane-tag">
+                      Baseline
+                    </span>
+                  </article>
+                  <article class="model-lane selected">
+                    <span class="lane-kicker">
+                      One changed component
+                    </span>
+                    <h3>
+                      PanSegAI improvement
+                    </h3>
+                    <p>
+                      Targeted model change.
+                    </p>
+                    <span class="lane-tag">
+                      Selected lane
+                    </span>
+                  </article>
+                </div>
+              </section>
+              <section class="table-panel wide">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Experiment notes
+                    </h2>
+                    <p>
+                      Research context travels with the output, not just the metric.
+                    </p>
+                  </div>
+                </div>
+                <div class="insight">
+                  <div class="insight-title">
+                    Failure-driven iteration
+                  </div>
+                  <p>
+                    Development-only failure analysis identifies reproducible weaknesses before a targeted model modification is evaluated against the frozen protocol.
+                  </p>
+                  <span class="insight-tag">
+                    Research annotation
+                  </span>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section class="screen" data-screen="generalisation" aria-labelledby="generalisation-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Generalisation / Cross-domain evaluation
+                </div>
+                <h1 id="generalisation-title">
+                  Cross-domain generalisation
+                </h1>
+                <p class="page-description">
+                  Internal and external behaviour stay visible beside the case-level evidence that explains the gap.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge">
+                  EXTERNAL TEST INCLUDED
+                </span>
+              </div>
+            </div>
+            <div class="compare-grid">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Generalisation gap
+                    </h2>
+                    <p>
+                      Aggregate cohort comparison.
+                    </p>
+                  </div>
+                  <span class="section-label">
+                    Dice
+                  </span>
+                </div>
+                <div class="gap-value">
+                  <strong>
+                    -0.073
+                  </strong>
+                  <span>
+                    external change from internal cohort
+                  </span>
+                </div>
+                <div class="gap-bars">
+                  <div class="gap-row">
+                    <span>
+                      Internal
+                    </span>
+                    <div class="gap-track">
+                      <div class="gap-fill" style="width:84.2%">
+                      </div>
+                    </div>
+                    <strong>
+                      0.842
+                    </strong>
+                  </div>
+                  <div class="gap-row">
+                    <span>
+                      External
+                    </span>
+                    <div class="gap-track">
+                      <div class="gap-fill external" style="width:76.9%">
+                      </div>
+                    </div>
+                    <strong>
+                      0.769
+                    </strong>
+                  </div>
+                </div>
+              </section>
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Domain inventory
+                    </h2>
+                    <p>
+                      What is evaluated and what remains separate.
+                    </p>
+                  </div>
+                </div>
+                <div class="data-list">
+                  <div class="data-row">
+                    <span>
+                      MSD Task07
+                    </span>
+                    <span class="positive">
+                      Internal CT
+                    </span>
+                  </div>
+                  <div class="data-row">
+                    <span>
+                      AMOS CT
+                    </span>
+                    <span class="positive">
+                      External CT
+                    </span>
+                  </div>
+                  <div class="data-row">
+                    <span>
+                      MRI cohort
+                    </span>
+                    <span>
+                      Not evaluated
+                    </span>
+                  </div>
+                  <div class="data-row">
+                    <span>
+                      Protocol
+                    </span>
+                    <span>
+                      v1.0 locked
+                    </span>
+                  </div>
+                </div>
+              </section>
+              <section class="chart-panel" style="grid-column:1/-1">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      Cross-domain metric context
+                    </h2>
+                    <p>
+                      Keep the change in Dice beside boundary behaviour.
+                    </p>
+                  </div>
+                </div>
+                <div class="info-grid">
+                  <div class="info-item">
+                    <dt>
+                      Internal HD95
+                    </dt>
+                    <dd>
+                      4.16 mm
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      External HD95
+                    </dt>
+                    <dd>
+                      +2.84 mm
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Internal NSD
+                    </dt>
+                    <dd>
+                      0.901
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      External NSD
+                    </dt>
+                    <dd>
+                      0.824
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Primary question
+                    </dt>
+                    <dd>
+                      Does behaviour generalise?
+                    </dd>
+                  </div>
+                  <div class="info-item">
+                    <dt>
+                      Next action
+                    </dt>
+                    <dd>
+                      Inspect error profiles
+                    </dd>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section class="screen" data-screen="qc" aria-labelledby="qc-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Quality control / Development review
+                </div>
+                <h1 id="qc-title">
+                  Quality control
+                </h1>
+                <p class="page-description">
+                  Review scan, reference, neighbouring slices, metadata, and decision history as one research record.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge">
+                  83 OVERLAY REVIEWS
+                </span>
+              </div>
+            </div>
+            <section class="table-panel">
+              <div class="toolbar-row">
+                <div>
+                  <h2>
+                    QC queue
+                  </h2>
+                  <p class="muted" style="margin-top:4px;font-size:11px">
+                    Flags are for research review and do not represent clinical thresholds.
+                  </p>
+                </div>
+                <div class="filter-bar">
+                  <select class="select-filter" aria-label="Filter quality control queue">
+                    <option>
+                      All statuses
+                    </option>
+                    <option>
+                      Pass
+                    </option>
+                    <option>
+                      Review
+                    </option>
+                    <option>
+                      Investigate
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>
+                        Case
+                      </th>
+                      <th>
+                        Status
+                      </th>
+                      <th>
+                        Issue
+                      </th>
+                      <th>
+                        Split
+                      </th>
+                      <th>
+                        Last action
+                      </th>
+                      <th>
+                        Reviewer
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        pancreas_410
+                      </td>
+                      <td>
+                        <span class="status-badge investigate">
+                          Investigate
+                        </span>
+                      </td>
+                      <td>
+                        label component
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        Pending
+                      </td>
+                      <td class="mono">
+                        Unassigned
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        pancreas_409
+                      </td>
+                      <td>
+                        <span class="status-badge review">
+                          Review
+                        </span>
+                      </td>
+                      <td>
+                        boundary review
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        Pending
+                      </td>
+                      <td class="mono">
+                        Unassigned
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        pancreas_094
+                      </td>
+                      <td>
+                        <span class="status-badge pass">
+                          Pass
+                        </span>
+                      </td>
+                      <td>
+                        Representative case
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        Overlay checked
+                      </td>
+                      <td class="mono">
+                        Researcher
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        pancreas_074
+                      </td>
+                      <td>
+                        <span class="status-badge review">
+                          Review
+                        </span>
+                      </td>
+                      <td>
+                        low Dice
+                      </td>
+                      <td>
+                        Dev
+                      </td>
+                      <td class="mono">
+                        Pending
+                      </td>
+                      <td class="mono">
+                        Unassigned
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+          <section class="screen" data-screen="provenance" aria-labelledby="provenance-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Provenance / Reproducibility record
+                </div>
+                <h1 id="provenance-title">
+                  Evidence provenance
+                </h1>
+                <p class="page-description">
+                  Every result should answer which data, split, target, checkpoint, and metric implementation produced it.
+                </p>
+              </div>
+              <div class="page-actions">
+                <button class="button" id="provenanceExport" type="button">
+                  <span class="button-glyph">
+                    ⇩
+                  </span>
+                  Export record
+                </button>
+              </div>
+            </div>
+            <div class="provenance-layout">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>
+                      EXP-CT-017
+                    </h2>
+                    <p>
+                      Frozen development protocol record.
+                    </p>
+                  </div>
+                  <span class="sample-badge">
+                    LOCKED
+                  </span>
+                </div>
+                <dl>
+                  <div class="provenance-row">
+                    <dt>
+                      Protocol
+                    </dt>
+                    <dd>
+                      pansegai_ct_protocol_v1
+                    </dd>
+                  </div>
+                  <div class="provenance-row">
+                    <dt>
+                      Dataset manifest
+                    </dt>
+                    <dd>
+                      msd_task07_split_v3.csv
+                    </dd>
+                  </div>
+                  <div class="provenance-row">
+                    <dt>
+                      Target definition
+                    </dt>
+                    <dd>
+                      Pancreas parenchyma
+                    </dd>
+                  </div>
+                  <div class="provenance-row">
+                    <dt>
+                      Model checkpoint
+                    </dt>
+                    <dd>
+                      fold0_best.pth
+                    </dd>
+                  </div>
+                  <div class="provenance-row">
+                    <dt>
+                      Evaluation
+                    </dt>
+                    <dd>
+                      Dice / HD95 / NSD
+                    </dd>
+                  </div>
+                  <div class="provenance-row">
+                    <dt>
+                      Created
+                    </dt>
+                    <dd>
+                      2026-09-19
+                    </dd>
+                  </div>
+                  <div class="provenance-row">
+                    <dt>
+                      Commit
+                    </dt>
+                    <dd>
+                      8c92f74
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+              <aside class="provenance-note">
+                <h2>
+                  Traceability
+                </h2>
+                <p>
+                  Use the evidence pack to move from a displayed metric to the exact inputs and configuration that produced it. Hashes are shown here as a compact preview and remain available in the exported JSON record.
+                </p>
+                <code class="hash">
+                  dataset_sha256  9d6f...b7c2
+                  <br>
+                  model_sha256    44a1...8fd0
+                  <br>
+                  environment      pansegai-web / python 3.11
+                </code>
+                <div class="notice-meta" style="margin-top:15px">
+                  <span>
+                    JSON
+                  </span>
+                  <span>
+                    CSV
+                  </span>
+                  <span>
+                    PDF report
+                  </span>
+                </div>
+              </aside>
+            </div>
+          </section>
+        </main>
+      </div>
     </div>
-    <button id="run" type="submit">Run unseen-fold segmentation</button>
-    <p class="notice">The server validates the bundle, case role, fold, file hashes, target and geometry before publishing results. Locked-test cases are rejected.</p>
-  </form>
-  <section id="results" class="panel">
-    <h2>Segmentation evidence</h2><p id="context"></p>
-    <div class="metrics"><div class="metric"><strong id="dice">—</strong><span>Dice · n=1</span></div><div class="metric"><strong id="hd95">—</strong><span>HD95</span></div><div class="metric"><strong id="fp">—</strong><span>False-positive volume</span></div></div>
-    <div class="views"><img id="axial" alt="Five deterministic axial pancreas views"><div class="grid"><img id="coronal" alt="Coronal pancreas view"><img id="sagittal" alt="Sagittal pancreas view"></div></div>
-    <div class="downloads"><a id="mask" download>Download mask</a><a id="evidence" download>Download evidence pack</a></div>
-  </section>
-<script>
-const health=document.querySelector('#health'),form=document.querySelector('#form'),run=document.querySelector('#run'),results=document.querySelector('#results');
-async function preflight(){try{const r=await fetch('/healthz'),j=await r.json();health.className='status '+(j.inference_ready?'':'bad');health.innerHTML=j.inference_ready?`<b class="ready">Ready.</b> Run ${j.run_id}; target ${j.target_version}; evidence ${j.evidence_status}.`:`<b class="not-ready">UI-only mode.</b> ${j.configuration_error||'Start with a model bundle and split manifest to enable inference.'}`;run.disabled=!j.inference_ready}catch(e){health.className='status bad';health.textContent='Backend is unavailable.';run.disabled=true}}
-form.addEventListener('submit',async e=>{e.preventDefault();run.disabled=true;run.textContent='Running segmentation…';results.style.display='none';health.className='status';health.textContent='Validating inputs and running the assigned unseen fold. This can take several minutes.';try{const r=await fetch('/api/demo',{method:'POST',body:new FormData(form)}),j=await r.json();if(!r.ok)throw new Error(j.detail||'Inference failed');document.querySelector('#dice').textContent=j.metrics.dice.toFixed(4);document.querySelector('#hd95').textContent=j.metrics.hd95_mm_display;document.querySelector('#fp').textContent=j.metrics.false_positive_volume_ml.toFixed(3)+' mL';document.querySelector('#context').textContent=`${j.metrics.case_id} · OOF fold ${j.metrics.prediction_fold} · ${j.metrics.target_version}`;for(const k of ['axial','coronal','sagittal'])document.querySelector('#'+k).src=j.overlays[k]+'?v='+Date.now();document.querySelector('#mask').href=j.prediction_url;document.querySelector('#evidence').href=j.evidence_zip_url;results.style.display='block';health.textContent='Inference and evidence generation completed successfully.'}catch(err){health.className='status bad';health.textContent=err.message}finally{run.disabled=false;run.textContent='Run unseen-fold segmentation'}});
-preflight();
-</script></main></body></html>
+    <div class="toast" id="toast" role="status" aria-live="polite">
+    </div>
+    <script src="live.js">
+    </script>
+  </body>
+</html>

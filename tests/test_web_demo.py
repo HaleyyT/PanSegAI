@@ -32,6 +32,22 @@ def test_frontend_is_served_without_a_placeholder_prediction(tmp_path: Path) -> 
     assert "placeholder mask" not in response.text.lower()
 
 
+def test_frontend_support_files_are_served_for_the_reviewable_ui(
+    tmp_path: Path,
+) -> None:
+    client = TestClient(create_app(output_root=tmp_path / "outputs"))
+
+    stylesheet = client.get("/live.css")
+    javascript = client.get("/live.js")
+
+    assert stylesheet.status_code == 200
+    assert stylesheet.headers["content-type"].startswith("text/css")
+    assert ".viewer-stage" in stylesheet.text
+    assert javascript.status_code == 200
+    assert javascript.headers["content-type"].startswith("text/javascript")
+    assert "function preflight" in javascript.text
+
+
 def test_inference_is_rejected_before_upload_when_bundle_is_missing(tmp_path: Path) -> None:
     client = TestClient(create_app(output_root=tmp_path / "outputs"))
 

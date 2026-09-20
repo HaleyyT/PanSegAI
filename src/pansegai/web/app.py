@@ -101,6 +101,16 @@ def create_app(
     def index() -> FileResponse:
         return FileResponse(root / "prototype" / "live.html")
 
+    @app.get("/live.css", include_in_schema=False)
+    def stylesheet() -> FileResponse:
+        return FileResponse(root / "prototype" / "live.css", media_type="text/css")
+
+    @app.get("/live.js", include_in_schema=False)
+    def javascript() -> FileResponse:
+        return FileResponse(
+            root / "prototype" / "live.js", media_type="text/javascript"
+        )
+
     @app.get("/healthz")
     def health() -> dict[str, object]:
         active = app.state.bundle
