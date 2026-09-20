@@ -325,3 +325,25 @@ def test_single_fold_bundle_preserves_oof_protection(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="role=development"):
         resolve_oof_case(bundle, "locked_000")
+
+def test_nnunet_predictor_uses_server_environment(tmp_path, monkeypatch):
+    bundle = load_and_validate_model_bundle(make_bundle(tmp_path))
+    case = resolve_oof_case(bundle, "case_000")
+    _fake_torch(monkeypatch)
+    monkeypatch.setattr(backends, "version", lambda package: "2.6.2")
+
+    requested = []
+
+    def missing_predictor(path):
+        requested.append(path)
+        return None
+
+    monkeypatch.setattr(backends.shutil, "which", missing_predictor)
+
+    image = nib.Nifti1Image(np.zeros((2, 2, 2)), np.eye(4))
+    with pytest.raises(RuntimeError, match="predictor executable"):
+        NnUNetBackend(bundle, case).predict(image, device="cpu")
+
+    assert requested == [
+        str(Path(sys.executable).parent / "nnUNetv2_predict")
+    ]

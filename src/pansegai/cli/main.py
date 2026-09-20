@@ -11,6 +11,7 @@ from pansegai.inference.backends import NnUNetBackend, TotalSegmentatorBackend
 from pansegai.inference.demo import run_demo
 from pansegai.inference.model_bundle import load_and_validate_model_bundle, resolve_oof_case, sha256_file
 from pansegai.inference.runner import run_inference
+from pansegai.inference.deployment_backend import DeploymentBackend
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -21,10 +22,11 @@ def build_parser() -> argparse.ArgumentParser:
     infer = commands.add_parser("infer", help="Segment the pancreas in a 3D CT NIfTI image.", description="Run pancreas segmentation using a selected inference backend.", formatter_class=argparse.ArgumentDefaultsHelpFormatter,)
     infer.add_argument("--input", type=Path, required=True, help="Input CT image (.nii or .nii.gz).",)
     infer.add_argument("--output", type=Path, required=True, help="Output binary mask (.nii or .nii.gz), with run JSON saved alongside it.",)
-    infer.add_argument("--backend", choices=["totalsegmentator", "nnunet"], default="totalsegmentator", help="Segmentation backend.",)
+    infer.add_argument("--backend", choices=["totalsegmentator", "nnunet", "pansegai"], default="totalsegmentator", help="Segmentation backend.",)
     infer.add_argument("--device", choices=["cpu", "cuda"], default="cpu", help="Execution device.",)
     infer.add_argument("--fast", action="store_true", help="Use TotalSegmentator's faster, lower-resolution model.",)
     infer.add_argument("--overwrite", action="store_true", help="Replace an existing mask and run JSON.",)
+    infer.add_argument("--deployment", type=Path, help="Versioned inference_model.json for the PanSegAI backend.")
     _add_nnunet_arguments(infer)
 
     demo = commands.add_parser(
@@ -85,11 +87,28 @@ def _build_nnunet_backend(arguments: argparse.Namespace) -> NnUNetBackend:
 
 def _run_infer(arguments: argparse.Namespace) -> int:
     try:
-        backend = (
-            _build_nnunet_backend(arguments)
-            if arguments.backend == "nnunet"
-            else TotalSegmentatorBackend(fast=arguments.fast)
-        )
+        if arguments.backend == "pansegai":
+            if arguments.deployment is None:
+                raise ValueError("PanSegAI inference requires --deployment.")
+            if arguments.fast:
+                raise ValueError("--fast applies only to TotalSegmentator.")
+            if any((
+                arguments.model_bundle, arguments.split_manifest,
+                arguments.case_id, arguments.fold != "auto",
+            )):
+                raise ValueError(
+                    "Use the deployment configuration to select the PanSegAI model; "
+                    "OOF arguments belong to --backend nnunet."
+                )
+            backend = DeploymentBackend(arguments.deployment)
+        else:
+            if arguments.deployment is not None:
+                raise ValueError("--deployment requires --backend pansegai.")
+            backend = (
+                _build_nnunet_backend(arguments)
+                if arguments.backend == "nnunet"
+                else TotalSegmentatorBackend(fast=arguments.fast)
+            )
         artifacts = run_inference(arguments.input, arguments.output, backend=backend, device=arguments.device, overwrite=arguments.overwrite,)
 
     except ValueError as exc:

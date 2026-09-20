@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from typing import Protocol
 
@@ -111,7 +112,12 @@ class NnUNetBackend:
             )
         if device == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA was requested, but PyTorch cannot access a CUDA device.")
-        executable = shutil.which(self.executable)
+        predictor = (
+            str(Path(sys.executable).parent / "nnUNetv2_predict")
+            if self.executable == "nnUNetv2_predict"
+            else self.executable
+        )
+        executable = shutil.which(predictor)
         if executable is None:
             raise RuntimeError(f"Could not find nnU-Net predictor executable: {self.executable}")
 
