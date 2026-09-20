@@ -91,6 +91,13 @@ def main() -> int:
     parser.add_argument("--trainer", default="nnUNetTrainer")
     parser.add_argument("--plans-identifier", default="nnUNetPlans")
     parser.add_argument("--checkpoint-name", default="checkpoint_final.pth")
+    parser.add_argument(
+        "--folds",
+        nargs="+",
+        choices=["0", "1", "2"],
+        default=["0", "1", "2"],
+        help="Completed folds to package; use --folds 0 for the initial Tversky model.",
+    )
     parser.add_argument("--results-root", type=Path, required=True)
     parser.add_argument("--split-manifest", type=Path, required=True)
     parser.add_argument("--splits-final", type=Path, required=True)
@@ -122,8 +129,10 @@ def main() -> int:
         / f"{args.trainer}__{args.plans_identifier}__{args.configuration}"
     )
     folds = {
-        str(fold): relative_artifact(training_folder / f"fold_{fold}" / args.checkpoint_name, root)
-        for fold in range(3)
+        fold: relative_artifact(
+            training_folder / f"fold_{fold}" / args.checkpoint_name, root
+        )
+        for fold in dict.fromkeys(args.folds)
     }
     payload = {
         "schema_version": 1,

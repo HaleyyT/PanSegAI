@@ -285,11 +285,18 @@ def load_and_validate_model_bundle(
         raise ValueError("plans_json must be the copy inside the exact nnU-Net training-results folder")
 
     folds = raw.get("folds", {})
-    if not isinstance(folds, dict) or set(folds) != {"0", "1", "2"}:
-        raise ValueError("Model bundle must declare checkpoint artifacts for folds 0, 1 and 2")
+    if (
+        not isinstance(folds, dict)
+        or not folds
+        or not set(folds).issubset({"0", "1", "2"})
+    ):
+        raise ValueError(
+            "Model bundle must declare at least one checkpoint "
+            "using fold IDs 0, 1 or 2"
+        )
     fold_paths: dict[str, Path] = {}
     fold_hashes: dict[str, str] = {}
-    for fold in ("0", "1", "2"):
+    for fold in sorted(folds):
         checkpoint = _verified_artifact(root, folds[fold], f"folds.{fold}")
         expected_checkpoint = (training_folder / f"fold_{fold}" / required_text["checkpoint_name"]).resolve()
         if checkpoint != expected_checkpoint:

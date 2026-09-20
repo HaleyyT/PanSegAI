@@ -301,3 +301,27 @@ def test_demo_rejects_raw_multiclass_reference(tmp_path: Path) -> None:
 def test_slice_selection_is_deterministic_and_spans_reference() -> None:
     reference = np.zeros((4, 5, 20), dtype=bool); reference[1:3, 1:4, 2:18] = True
     assert deterministic_demo_slices(reference)["axial"] == [4, 7, 10, 13, 16]
+
+def test_single_fold_bundle_preserves_oof_protection(tmp_path: Path) -> None:
+    bundle_path = make_bundle(tmp_path)
+    payload = json.loads(bundle_path.read_text())
+
+    for fold in ("1", "2"):
+        artifact = payload["folds"].pop(fold)
+        (bundle_path.parent / artifact["path"]).unlink()
+
+    bundle_path.write_text(json.dumps(payload))
+    bundle = load_and_validate_model_bundle(bundle_path)
+
+    assert set(bundle.fold_checkpoints) == {"0"}
+    assert bundle.validation_fold_counts == {"0": 75, "1": 74, "2": 74}
+    assert resolve_oof_case(bundle, "case_000").fold == "0"
+
+    with pytest.raises(ValueError, match="unavailable"):
+        resolve_oof_case(bundle, "case_004")
+
+    with pytest.raises(ValueError, match="Wrong OOF fold"):
+        resolve_oof_case(bundle, "case_000", "1")
+
+    with pytest.raises(ValueError, match="role=development"):
+        resolve_oof_case(bundle, "locked_000")
