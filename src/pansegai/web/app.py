@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from pansegai.inference.backends import NnUNetBackend
+from pansegai.inference.deployment import load_inference_deployment
 from pansegai.inference.demo import run_demo
 from pansegai.inference.model_bundle import (
     ValidatedModelBundle,
@@ -29,6 +30,7 @@ from pansegai.inference.model_bundle import (
 CASE_ID_PATTERN = re.compile(r"^pancreas_[0-9]{3}$")
 RESULT_FILES = {
     "prediction.nii.gz",
+    "prediction.json",
     "run_metadata.json",
     "metrics.json",
     "overlay_axial.png",
@@ -65,11 +67,20 @@ def _copy_upload(upload: UploadFile, destination: Path, *, max_bytes: int) -> No
 def create_app(
     *,
     model_bundle: Path | None = None,
+    deployment: Path | None = None,
     split_manifest: Path | None = None,
     output_root: Path | None = None,
     max_upload_mib: int = 1024,
 ) -> FastAPI:
     """Create a server; absence of model artifacts yields a safe UI-only mode."""
+    if deployment is not None and (
+        model_bundle is not None or split_manifest is not None
+    ):
+        raise ValueError("Choose either a deployment or an OOF model bundle.")
+    selected_deployment = (
+        load_inference_deployment(deployment)
+        if deployment is not None else None
+    )
     root = _project_root()
     outputs = (output_root or root / "demo_outputs").expanduser().resolve()
     outputs.mkdir(parents=True, exist_ok=True)
@@ -92,6 +103,7 @@ def create_app(
         description="Research demonstration only; not a clinical service.",
     )
     app.state.bundle = bundle
+    app.state.deployment = selected_deployment
     app.state.configuration_error = configuration_error
     app.state.output_root = outputs
     app.state.max_upload_bytes = max_upload_mib * 1024 * 1024
@@ -114,9 +126,12 @@ def create_app(
     @app.get("/healthz")
     def health() -> dict[str, object]:
         active = app.state.bundle
+        deployment = app.state.deployment
         return {
-            "status": "ready" if active is not None else "configuration_required",
-            "inference_ready": active is not None,
+            "deployment": deployment.metadata if deployment else None,
+            "inference_endpoint": "/api/infer" if deployment else "/api/demo",
+            "status": "ready" if active is not None or deployment is not None else "configuration_required",
+            "inference_ready": active is not None or deployment is not None,
             "configuration_error": app.state.configuration_error,
             "run_id": active.run_id if active else None,
             "target_version": active.target_version if active else None,
@@ -191,5 +206,10 @@ def create_app(
         if not path.is_file():
             raise HTTPException(404, "Result not found")
         return FileResponse(path, filename=filename)
+
+    from pansegai.web.deployment_routes import register_deployment_routes
+    register_deployment_routes(app)
+    from pansegai.web.volume_viewer import register_viewer_routes
+    register_viewer_routes(app)
 
     return app

@@ -48,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     serve.add_argument("--model-bundle", type=Path, help="Validated model_bundle.json.")
+    serve.add_argument("--deployment", type=Path, help="Versioned inference_model.json.")
     serve.add_argument("--split-manifest", type=Path, help="Matching split manifest CSV.")
     serve.add_argument("--output-root", type=Path, default=Path("demo_outputs"), help="Directory for completed evidence packs.")
     serve.add_argument("--host", default="127.0.0.1", help="Bind address. Keep localhost unless network access is required.")
@@ -159,6 +160,7 @@ def _run_server(arguments: argparse.Namespace) -> int:
         print(f"details: {exc}", file=sys.stderr)
         return 1
     application = create_app(
+        deployment=arguments.deployment,
         model_bundle=arguments.model_bundle,
         split_manifest=arguments.split_manifest,
         output_root=arguments.output_root,

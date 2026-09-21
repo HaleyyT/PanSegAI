@@ -12,6 +12,8 @@ def test_ui_only_server_reports_configuration_required(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     assert response.json() == {
+        "deployment": None,
+        "inference_endpoint": "/api/demo",
         "status": "configuration_required",
         "inference_ready": False,
         "configuration_error": None,

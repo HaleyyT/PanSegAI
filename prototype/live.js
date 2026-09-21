@@ -65,9 +65,42 @@ for (let index = 1; index <= 56; index += 1) {
 }
 
 const sliceSlider = $('#sliceSlider');
+let activeVolume = null;
+let sliceRequest = 0;
+let sliceTimer;
+
+function showVolumeSlice(index) {
+  const request = ++sliceRequest;
+  const picture = new Image();
+  picture.onload = () => {
+    if (request !== sliceRequest) return;
+    $('#viewerBase').src = picture.src;
+    $('#viewerBase').hidden = false;
+    $('#viewerOverlay').hidden = true;
+    $('#viewerSubtitle').textContent =
+      `Axial slice ${index + 1} of ${activeVolume.slice_count} / CT + prediction`;
+  };
+  picture.onerror = () => {
+    if (request === sliceRequest) {
+      $('#viewerBase').hidden = true;
+      $('#viewerSubtitle').textContent = 'Slice could not be loaded.';
+    }
+  };
+  picture.src = `${activeVolume.url_prefix}/${index}`;
+}
 
 function setSlice(value) {
   const slice = Number(value);
+  if (activeVolume) {
+    const index = Math.max(0, Math.min(activeVolume.slice_count - 1, slice));
+    $('#sliceValue').textContent = index + 1;
+    ++sliceRequest;
+    clearTimeout(sliceTimer);
+    $('#viewerBase').hidden = true;
+    $('#viewerSubtitle').textContent = `Loading axial slice ${index + 1}…`;
+    sliceTimer = setTimeout(() => showVolumeSlice(index), 120);
+    return;
+  }
 
   $('#sliceValue').textContent = slice;
   $('#viewerSubtitle').textContent = `Slice ${slice} of ${sliceSlider.max} / prediction overlay`;
@@ -189,6 +222,38 @@ $('#model').closest('.field').querySelector('.field-help').textContent =
 const health = $('#health');
 const healthText = $('#healthText');
 const run = $('#run');
+let inferenceEndpoint = '/api/demo';
+let latestResult = null;
+
+function configureDeployment(data) {
+  inferenceEndpoint = data.inference_endpoint || '/api/demo';
+  if (!data.deployment) return;
+  const model = data.deployment;
+  $('#model').replaceChildren(new Option(model.display_name, model.model_id));
+  $('#model').disabled = true;
+  $('#model').closest('.field').querySelector('.field-help').textContent =
+    'The server runs this exact configured model version.';
+  $('#selectedLane').textContent = model.display_name;
+  $('#topModel').textContent = model.display_name;
+  $('#case').required = false;
+  $('#case').disabled = true;
+  $('#case').value = '';
+  $('#case').placeholder = 'Determined from uploaded file';
+  $('#reference').required = false;
+  $('#reference').closest('.field').querySelector('.field-help').textContent =
+    'Optional binary parenchyma reference for Dice and IoU.';
+  $('#image').closest('.field').querySelector('.field-help').textContent =
+    'Upload a compatible 3D abdominal CT NIfTI.';
+  $('#viewerBase').hidden = true;
+  $('#viewerOverlay').hidden = true;
+  $('#sliceSlider').disabled = true;
+  $('#profile').hidden = true;
+  $$('.segment-button').forEach(button => { button.disabled = true; });
+  $('#viewerSubtitle').textContent = 'No prediction displayed yet.';
+  ['dice', 'iou', 'hd95', 'nsd', 'referenceVolume',
+   'predictionVolume', 'volumeError'].forEach(id => setText(id, 'Not evaluated'));
+}
+
 
 function setHealth(kind, message) {
   health.className = `preflight ${kind}`;
@@ -205,6 +270,7 @@ async function preflight() {
     const response = await fetch('/healthz');
     const data = await response.json();
 
+    configureDeployment(data);
     if (data.inference_ready) {
       setHealth(
         'ready',
@@ -249,11 +315,22 @@ function setText(id, value) {
 }
 
 function formatNumber(value, digits = 3) {
+  if (value == null || value === '') return 'Not evaluated';
   return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : 'Not evaluated';
 }
 
 function showServerResult(data) {
+  latestResult = data;
   const metrics = data.metrics || {};
+  if (data.viewer) {
+    activeVolume = data.viewer;
+    sliceSlider.min = 0;
+    sliceSlider.max = activeVolume.slice_count - 1;
+    sliceSlider.step = 1;
+    sliceSlider.value = activeVolume.initial_slice;
+    sliceSlider.disabled = false;
+    setSlice(activeVolume.initial_slice);
+  }
 
   setText('metricState', 'Server result');
   setText('dice', formatNumber(metrics.dice, 4));
@@ -263,7 +340,7 @@ function showServerResult(data) {
       (metrics.hd95_mm == null ? 'Not evaluated' : `${formatNumber(metrics.hd95_mm, 2)} mm`),
   );
   setText('nsd', 'Not evaluated');
-  setText('iou', 'Not evaluated');
+  setText('iou', formatNumber(metrics.iou, 4));
   setText(
     'referenceVolume',
     metrics.reference_foreground_volume_ml == null
@@ -297,19 +374,30 @@ $('#form').addEventListener('submit', async (event) => {
   run.disabled = true;
   loadingPanel.hidden = false;
   setLoadingStep(0);
+  loadingStatus.textContent = 'Processing scan — waiting for the server result.';
   loadingPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   try {
-    const response = await fetch('/api/demo', {
+    latestResult = null;
+    activeVolume = null;
+    ++sliceRequest;
+    clearTimeout(sliceTimer);
+    sliceSlider.disabled = true;
+    $('#viewerBase').hidden = true;
+    $('#viewerOverlay').hidden = true;
+    $('#viewerSubtitle').textContent = 'Inference in progress.';
+    const formData = new FormData(event.currentTarget);
+    if (inferenceEndpoint === '/api/infer' && !$('#reference').files.length) {
+      formData.delete('reference');
+    }
+    const response = await fetch(inferenceEndpoint, {
       method: 'POST',
-      body: new FormData(event.currentTarget),
+      body: formData,
     });
 
-    setLoadingStep(1);
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Inference failed.');
 
-    setLoadingStep(2);
     showServerResult(data);
     await new Promise((resolve) => setTimeout(resolve, 240));
     loadingPanel.hidden = true;
@@ -366,11 +454,19 @@ $('#helpButton').addEventListener('click', () => {
 });
 
 $('#exportButton').addEventListener('click', () => {
-  showToast('Export becomes available after a completed inference run.');
+  if (latestResult?.prediction_url) {
+    window.location.assign(latestResult.prediction_url);
+  } else {
+    showToast('Complete an inference run first.');
+  }
 });
 
 $('#provenanceExport').addEventListener('click', () => {
-  showToast('Provenance export is available from the connected evidence endpoint.');
+  if (latestResult?.provenance_url) {
+    window.location.assign(latestResult.provenance_url);
+  } else {
+    showToast('No provenance download is available yet.');
+  }
 });
 
 preflight();
