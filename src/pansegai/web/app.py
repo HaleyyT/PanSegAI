@@ -1,0 +1,155 @@
+"""Thin browser wrapper around the guarded fold-2 nnU-Net demo pipeline."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from pansegai.inference.backends import NNUNetV2Backend
+from pansegai.inference.demo import (
+    live_binary_metrics,
+    map_reference_labels,
+    per_class_dice,
+    render_demo_views,
+)
+from pansegai.inference.fold2 import (
+    validate_fold2_demo_reference,
+    validate_fold2_demo_request,
+)
+from pansegai.inference.runner import run_inference
+
+
+def _page() -> str:
+    return """<!doctype html><meta charset='utf-8'><title>PanSegAI fold-2 demo</title>
+<style>body{font:16px system-ui;margin:32px auto;max-width:960px;background:#101720;color:#eaf5f3}input,button{width:100%;padding:10px;margin:5px 0 16px}button{background:#00a88f;color:white;border:0;font-weight:bold}.warning{color:#ffd166}.error{color:#ff8392}img{max-width:100%;margin:14px 0;border:1px solid #466}</style>
+<h1>PanSegAI</h1><p class='warning'>Research demonstration only · fold-2 development validation · not clinical use</p>
+<p id='health'>Checking server…</p><form id='form'><label>Development case ID</label><input name='case_id' value='pancreas_004' required>
+<label>CT NIfTI</label><input name='image' type='file' accept='.nii,.nii.gz' required>
+<label>Reference label NIfTI (optional; enables metrics)</label><input name='reference' type='file' accept='.nii,.nii.gz'>
+<button>Run live segmentation</button></form><div id='result'></div>
+<script>const h=document.querySelector('#health'),f=document.querySelector('#form'),r=document.querySelector('#result');
+fetch('/healthz').then(x=>x.json()).then(x=>h.textContent=x.ready?`Ready: ${x.target_version} · ${x.evidence_status}`:`Not ready: ${x.error}`).catch(()=>h.textContent='Server unavailable.');
+f.onsubmit=async e=>{e.preventDefault();r.textContent='Validating scan and running inference…';let x=await fetch('/api/infer',{method:'POST',body:new FormData(f)}),j=await x.json();if(!x.ok){r.innerHTML=`<p class='error'>${j.detail}</p>`;return}let m=j.metrics?`<pre>${JSON.stringify(j.metrics,null,2)}</pre>`:'<p>No reference was provided, so no metric is reported.</p>';r.innerHTML=`<h2>Result</h2>${m}<img src='${j.axial}'><img src='${j.coronal}'><img src='${j.sagittal}'><p><a href='${j.viewer}' target='_blank'>Open viewer</a> · <a href='${j.mask}'>Download mask</a></p>`};</script>"""
+
+
+def _save_upload(upload: UploadFile, destination: Path) -> None:
+    name = Path(upload.filename or "").name
+    if not name.endswith((".nii", ".nii.gz")):
+        raise HTTPException(400, "Upload must be a .nii or .nii.gz file.")
+    with destination.open("wb") as file:
+        shutil.copyfileobj(upload.file, file)
+    if destination.stat().st_size == 0:
+        raise HTTPException(400, "Upload is empty.")
+
+
+def create_fold2_app(
+    *,
+    model_root: Path,
+    protocol_manifest: Path,
+    output_root: Path,
+    device: str = "cuda",
+    preprocessing_workers: int = 1,
+    export_workers: int = 1,
+    disable_tta: bool = False,
+) -> FastAPI:
+    """Create a one-model browser app; model selection is explicit at launch."""
+    outputs = output_root.expanduser().resolve()
+    outputs.mkdir(parents=True, exist_ok=True)
+    prototype = Path(__file__).resolve().parents[3] / "prototype"
+    contract_path = model_root.expanduser().resolve() / "fold_2_run_contract.json"
+    try:
+        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+        configured_error: str | None = None
+    except (OSError, json.JSONDecodeError) as exc:
+        contract, configured_error = {}, str(exc)
+    app = FastAPI(title="PanSegAI fold-2 research demo")
+    # The polished prototype is served separately during local demos on port
+    # 4173. Limit browser access to that local origin rather than allowing an
+    # arbitrary website to submit scans to this research-only service.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:4173", "http://localhost:4173"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
+    app.mount("/assets", StaticFiles(directory=prototype / "assets"), name="assets")
+    app.mount("/results", StaticFiles(directory=outputs), name="results")
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/live.html", include_in_schema=False)
+    def index() -> FileResponse:
+        """Serve the existing research console from the same origin as inference."""
+        return FileResponse(prototype / "live.html")
+
+    @app.get("/live.css", include_in_schema=False)
+    def stylesheet() -> FileResponse:
+        return FileResponse(prototype / "live.css", media_type="text/css")
+
+    @app.get("/live.js", include_in_schema=False)
+    def javascript() -> FileResponse:
+        return FileResponse(prototype / "live.js", media_type="text/javascript")
+
+    @app.get("/healthz")
+    def health() -> dict[str, object]:
+        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_DEVELOPMENT_ONLY", "device": device}
+
+    @app.post("/api/infer")
+    async def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None)) -> dict[str, object]:
+        if configured_error is not None:
+            raise HTTPException(503, f"Model configuration is invalid: {configured_error}")
+        job_id = uuid4().hex
+        destination = outputs / job_id
+        with TemporaryDirectory(prefix="pansegai-web-") as temporary:
+            scratch = Path(temporary)
+            image_path = scratch / "image.nii.gz"
+            _save_upload(image, image_path)
+            reference_path: Path | None = None
+            if reference is not None and reference.filename:
+                reference_path = scratch / "reference.nii.gz"
+                _save_upload(reference, reference_path)
+            try:
+                verified = validate_fold2_demo_request(input_path=image_path, model_root=model_root, protocol_manifest=protocol_manifest, case_id=case_id)
+                if reference_path is not None:
+                    validate_fold2_demo_reference(reference_path, verified.manifest_row)
+                backend = NNUNetV2Backend(
+                    verified.model_root,
+                    demo_case_id=case_id,
+                    preprocessing_workers=preprocessing_workers,
+                    export_workers=export_workers,
+                    disable_tta=disable_tta,
+                )
+                prediction = scratch / "prediction.nii.gz"
+                run_inference(image_path, prediction, backend=backend, device=device)
+                mapped_reference: Path | None = None
+                if reference_path is not None:
+                    mapped_reference = map_reference_labels(reference_path=reference_path, image_path=image_path, target_mapping=dict(verified.contract["target_mapping"]), output_path=scratch / "mapped_reference.nii.gz")
+                names = {1: "pancreas + tumour union"} if len(set(dict(verified.contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"}
+                render_demo_views(image_path=image_path, prediction_path=prediction, reference_path=mapped_reference, output_dir=destination, title=f"PanSegAI | {verified.contract['target_mapping_version']} | {case_id}", target_name=str(verified.contract["target_mapping_version"]), label_names=names, run_metadata_path=prediction.with_name("prediction.json"))
+                shutil.copy2(prediction, destination / "prediction.nii.gz")
+                shutil.copy2(prediction.with_name("prediction.json"), destination / "prediction.json")
+                metrics: dict[str, object] | None = None
+                if mapped_reference is not None:
+                    labels = frozenset(int(value) for value in dict(verified.contract["target_mapping"]).values())
+                    # This supplements Dice with the v1 physical-space metrics
+                    # required for an honest one-case demonstration. NSD remains
+                    # explicitly absent until a prospective tolerance is frozen.
+                    metrics = live_binary_metrics(prediction, mapped_reference)
+                    metrics.update(per_class_dice(prediction, mapped_reference, labels))
+                    (destination / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+            except (OSError, RuntimeError, ValueError) as exc:
+                if destination.exists():
+                    shutil.rmtree(destination)
+                raise HTTPException(400, str(exc)) from exc
+        base = f"/results/{job_id}"
+        return {"metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
+
+    return app
