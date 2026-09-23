@@ -84,6 +84,22 @@ def per_class_dice(prediction_path: Path, reference_path: Path, labels: set[int]
     return {"per_class_dice": scores, "foreground_mean_dice": float(np.mean(list(scores.values()))) if scores else None}
 
 
+def prediction_metrics(prediction_path: Path) -> dict[str, object]:
+    """Measurements derived from a predicted mask, without ground truth."""
+    image = nib.load(str(prediction_path.expanduser().resolve()))
+    foreground = np.asanyarray(image.dataobj) > 0
+    voxels = int(np.count_nonzero(foreground))
+    _, components = connected_components(foreground, structure=generate_binary_structure(3, 1))
+    volume_mm3 = float(np.prod(image.header.get_zooms()[:3]))
+    return {
+        "schema_version": 1,
+        "metric_scope": "single_case_prediction_only",
+        "prediction_volume_ml": voxels * volume_mm3 / 1000.0,
+        "predicted_foreground_voxels": voxels,
+        "predicted_component_count": int(components),
+    }
+
+
 def live_binary_metrics(
     prediction_path: Path,
     reference_path: Path,

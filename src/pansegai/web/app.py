@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 from pathlib import Path
 from threading import Lock
@@ -19,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pansegai.inference.backends import NNUNetV2Backend, choose_device
 from pansegai.inference.demo import (
     live_binary_metrics,
+    prediction_metrics,
     map_reference_labels,
     per_class_dice,
     render_demo_views,
@@ -136,10 +138,28 @@ def create_fold2_app(
             try:
                 data = json.loads(path.read_text())
                 if isinstance(data, dict) and data.get("case_id"):
-                    records.append({"url": f"/results/{path.parent.name}/response.json", "label": f"{data['case_id']} · saved {path.parent.name}"})
+                    records.append({"url": f"/api/results/{path.parent.name}", "label": f"{data['case_id']} · saved {path.parent.name}"})
             except (OSError, ValueError):
                 continue
         return records
+
+    @app.get("/api/results/{job_id}")
+    def saved_result(job_id: str) -> dict[str, object]:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", job_id):
+            raise HTTPException(404, "Saved result not found.")
+        folder = outputs / job_id
+        try:
+            data = json.loads((folder / "response.json").read_text())
+            metrics = data.get("metrics") or {}
+            # Older reference-free records omitted measurements. Derive them
+            # from the saved prediction, without rerunning or inventing scores.
+            if "prediction_volume_ml" not in metrics and (folder / "prediction.nii.gz").is_file():
+                data["metrics"] = {**prediction_metrics(folder / "prediction.nii.gz"), **metrics}
+            return data
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "Saved result not found.") from exc
+        except (OSError, ValueError) as exc:
+            raise HTTPException(400, "Saved result could not be read.") from exc
 
     @app.post("/api/infer")
     def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified"), tta: bool | None = Form(None)) -> dict[str, object]:
@@ -200,7 +220,7 @@ def create_fold2_app(
                     slice_stack = export_slice_stack(image_path, prediction, mapped_reference, destination)
                     shutil.copy2(prediction, destination / "prediction.nii.gz")
                     shutil.copy2(prediction.with_name("prediction.json"), destination / "prediction.json")
-                    metrics: dict[str, object] | None = None
+                    metrics: dict[str, object] = prediction_metrics(prediction) if mapped_reference is None else {}
                     if mapped_reference is not None:
                         labels = frozenset(int(value) for value in dict(active_contract["target_mapping"]).values())
                         # This supplements Dice with the v1 physical-space metrics
@@ -208,14 +228,14 @@ def create_fold2_app(
                         # explicitly absent until a prospective tolerance is frozen.
                         metrics = live_binary_metrics(prediction, mapped_reference)
                         metrics.update(per_class_dice(prediction, mapped_reference, labels))
-                        (destination / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+                    (destination / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
                 except (OSError, RuntimeError, ValueError) as exc:
                     if destination.exists():
                         shutil.rmtree(destination)
                     raise HTTPException(400, str(exc)) from exc
             base = f"/results/{job_id}"
             metadata = json.loads((destination / "prediction.json").read_text())
-            response = {"upload_context": upload_context, "result_kind": "fresh", "runtime_seconds": round(perf_counter() - started, 3), "provenance": metadata, "metadata": f"{base}/prediction.json", "device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
+            response = {"reference_present": reference_path is not None, "upload_context": upload_context, "result_kind": "fresh", "runtime_seconds": round(perf_counter() - started, 3), "provenance": metadata, "metadata": f"{base}/prediction.json", "device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
             (destination / "response.json").write_text(json.dumps(response, indent=2) + "\n")
             logging.getLogger("uvicorn.error").info("Completed fold-2 inference: job=%s total_seconds=%s", job_id, response["runtime_seconds"])
             return response

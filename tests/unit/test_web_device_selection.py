@@ -23,6 +23,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(web, 'NNUNetV2Backend', lambda *args, **kw: SimpleNamespace(_load_contract=lambda: None))
     monkeypatch.setattr(web, 'render_demo_views', lambda **kw: kw['output_dir'].mkdir())
     monkeypatch.setattr(web, 'export_slice_stack', lambda *args: {'count': 1})
+    monkeypatch.setattr(web, 'prediction_metrics', lambda *args: {'prediction_volume_ml': 1.0, 'predicted_foreground_voxels': 1000, 'predicted_component_count': 1})
     seen = []
     def infer(image, prediction, **kw):
         seen.append(kw['device'])
@@ -103,7 +104,9 @@ def test_no_reference_and_saved_restore_record(client, monkeypatch):
                         files={'image': ('ct.nii', b'fixture')})
     data = response.json()
     assert response.status_code == 200
-    assert data['metrics'] is None
+    assert data['metrics']['prediction_volume_ml'] == 1.0
+    assert 'dice' not in data['metrics']
+    assert data['reference_present'] is False
     assert data['result_kind'] == 'fresh'
     assert data['runtime_seconds'] >= 0
     records = api.get('/api/results').json()
@@ -186,3 +189,16 @@ def test_invalid_tta_rejected_before_inference(client):
     response = api.post('/api/infer', data={'case_id': 'pancreas_004', 'tta': 'maybe'}, files={'image': ('ct.nii', b'fixture')})
     assert response.status_code == 422
     assert not seen
+
+
+def test_old_reference_free_result_gets_prediction_measurements(client, monkeypatch, tmp_path):
+    api, _ = client
+    monkeypatch.setattr(web, 'choose_device', lambda *a, **kw: 'cpu')
+    data = api.post('/api/infer', data={'case_id': 'pancreas_004'}, files={'image': ('ct.nii', b'fixture')}).json()
+    path = next((tmp_path/'results').glob('*/response.json'))
+    data['metrics'] = None
+    path.write_text(json.dumps(data))
+    restored = api.get(api.get('/api/results').json()[0]['url']).json()
+    assert restored['metrics']['prediction_volume_ml'] == 1.0
+    assert 'dice' not in restored['metrics']
+    assert json.loads(path.read_text())['metrics'] is None  # Original record preserved.

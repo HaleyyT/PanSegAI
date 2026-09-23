@@ -27,34 +27,47 @@ function showToast(message) {
 // Screen navigation
 // ---------------------------------------------------------------------------
 
-function setView(view) {
-  if (view !== 'segmentation') return;
-  $('.screen').forEach((screen) => {
-    screen.classList.toggle('active', screen.dataset.screen === view);
+let currentStep = 'upload';
+function updateFlowNavigation() {
+  const hasImage = Boolean($('#image').files?.length);
+  $('#nextConfigure').disabled = busy || !hasImage;
+  setText('uploadSelection', hasImage ? 'CT selected · ready to configure' : 'Choose a CT to continue');
+  $$('[data-step]').forEach(button => {
+    const step = button.dataset.step;
+    button.disabled = busy ? step !== 'run' : step === 'run' || (step === 'configure' && !hasImage) || (step === 'review' && !completedRun);
+    if (step === currentStep) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
   });
-
-  $$('.nav-button').forEach((button) => {
-    button.setAttribute('aria-current', button.dataset.view === view ? 'page' : 'false');
-  });
-
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-
-$$('[data-view]').forEach((button) => {
-  button.addEventListener('click', () => setView(button.dataset.view));
-});
-
-
-
+function goToStep(step, internal = false) {
+  if (busy && !internal && step !== 'run') return;
+  if (step === 'configure' && !$('#image').files?.length) step = 'upload';
+  if (step === 'review' && !completedRun) return;
+  if (step === 'run' && !busy) return;
+  currentStep = step;
+  document.documentElement.dataset.currentStep = step;
+  $$('[data-panel]').forEach(panel => panel.hidden = panel.dataset.panel !== step);
+  setText('selectedFileSummary', ($('#image').files?.[0]?.name || 'No CT chosen') + ($('#reference').files?.length ? ' · reference included' : ' · no reference; prediction measurements only'));
+  updateFlowNavigation();
+  const heading = $('[data-panel="' + step + '"] h1');
+  if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({preventScroll: true}); }
+  window.scrollTo({top: 0, behavior: 'instant'});
+}
+$$('[data-step]').forEach(button => button.addEventListener('click', () => goToStep(button.dataset.step)));
+$('#nextConfigure').addEventListener('click', () => goToStep('configure'));
+$('#backUpload').addEventListener('click', () => goToStep('upload'));
 $('#focusRunButton').addEventListener('click', () => {
-  setView('segmentation');
-  $('#inferenceSetup').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (busy) return;
+  clearResult();
+  $('#image').value = ''; $('#reference').value = '';
+  updateFileControl($('#image'), '#imageName', '#imageControl');
+  updateFileControl($('#reference'), '#referenceName', '#referenceControl');
+  $('#case').value = 'scan';
+  $('#uploadMode').value = 'general';
+  setText('caseHelp', 'A display label, not proof of dataset membership or unseen status.');
+  goToStep('upload');
 });
-
-$('.brand-mark').addEventListener('click', (event) => {
-  event.preventDefault();
-  setView('segmentation');
-});
+$('.brand-mark').addEventListener('click', event => { event.preventDefault(); goToStep('upload'); });
 
 // ---------------------------------------------------------------------------
 // Slice profile and viewer controls
@@ -220,6 +233,7 @@ function updateFileControl(input, nameSelector, controlSelector) {
 
   $(nameSelector).textContent = name;
   $(controlSelector).classList.toggle('has-file', Boolean(input.files && input.files.length));
+  updateFlowNavigation();
 }
 
 $('#image').addEventListener('change', () => {
@@ -329,6 +343,7 @@ function formatSignedPercent(value, digits = 1) {
 function showServerResult(data) {
   const metrics = data.metrics || {};
   const foregroundDice = metrics.dice;
+  const hasReference = data.reference_present ?? metrics.dice != null;
   const saved = data.result_kind !== "fresh";
   const backend = data.provenance?.backend || {};
   const context = data.upload_context || data.provenance?.upload_context || {};
@@ -351,7 +366,11 @@ function showServerResult(data) {
   }
   $('#exportButton').disabled = !data.viewer;
   setText('dice', formatNumber(foregroundDice, 4));
-  setText('hd95', metrics.hd95_mm != null && Number.isFinite(Number(metrics.hd95_mm)) ? `${formatNumber(metrics.hd95_mm, 2)} mm` : (data.metrics ? 'Undefined' : 'Not evaluated'));
+  setText('headlineLabel', hasReference ? 'Overlap with reference' : 'Predicted volume');
+  setText('headlineMetric', hasReference ? formatNumber(foregroundDice, 4) : formatMillilitres(metrics.prediction_volume_ml));
+  setText('headlineMetricUnit', hasReference ? 'Dice' : 'mask volume');
+  $('#diceComparisonRow').hidden = hasReference;
+  setText('hd95', metrics.hd95_mm != null && Number.isFinite(Number(metrics.hd95_mm)) ? `${formatNumber(metrics.hd95_mm, 2)} mm` : (hasReference ? 'Undefined' : 'Not evaluated'));
   setText('precision', formatNumber(metrics.precision, 4));
   setText('iou', formatNumber(metrics.iou, 4));
   setText('referenceVolume', formatMillilitres(metrics.reference_volume_ml));
@@ -368,8 +387,8 @@ function showServerResult(data) {
   setText('largestFp', formatMillilitres(metrics.largest_false_positive_component_ml));
   setText('largestFn', formatMillilitres(metrics.largest_false_negative_component_ml));
   setText('metadataCase', data.case_id);
-  setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh fold-2 result. ') + (data.metrics ? 'Whole-volume pancreas + tumour union metrics.' : 'No reference supplied; metrics are unavailable.'));
-  setText('percentile', $('#percentile').textContent + ' ' + exposure + '. Augmentation: ' + ttaLabel + (context.mode === 'general' && data.metrics ? '. Reference supplied by user; identity unverified.' : '.'));
+  setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh fold-2 result. ') + (hasReference ? 'Whole-volume pancreas + tumour union metrics.' : 'No reference supplied. Prediction measurements are available; comparison metrics are not evaluated.'));
+  setText('percentile', $('#percentile').textContent + ' ' + exposure + '. Augmentation: ' + ttaLabel + (context.mode === 'general' && hasReference ? '. Reference supplied by user; identity unverified.' : '.'));
   setHealth('ready', saved ? 'Saved result restored. No new inference performed.' : `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
 
   if (data.slice_stack) {
@@ -386,6 +405,7 @@ function showServerResult(data) {
   }
 
   completedRun = data;
+  goToStep('review', true);
 
   showToast(saved ? 'Saved result restored.' : 'Fresh prediction, mask and evidence are ready.');
 }
@@ -397,7 +417,7 @@ function clearResult() {
   profile.replaceChildren();
   for (const id of ['viewerBase', 'viewerOverlay', 'viewerReference', 'maskDownload', 'metadataDownload']) $('#' + id).hidden = true;
   for (const id of ['sliceSlider', 'previousSlice', 'nextSlice', 'showPrediction', 'showReference', 'maskOpacity', 'exportButton']) $('#' + id).disabled = true;
-  for (const id of ['dice','hd95','precision','iou','referenceVolume','predictionVolume','volumeError','components','voxels','errorVolume','largestFp','largestFn','runtime','metadataCase','scanSpacing','runCheckpoint','runDevice','runTta']) setText(id, 'Not evaluated');
+  for (const id of ['dice','hd95','precision','iou','referenceVolume','predictionVolume','volumeError','components','voxels','errorVolume','largestFp','largestFn','runtime','metadataCase','scanSpacing','runCheckpoint','runDevice','runTta','headlineMetric']) setText(id, 'Not evaluated');
   setText('sliceValue', '—'); setText('sliceTotal', '—');
   $$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
   setText('metricState', 'No result'); setText('resultBadge', 'NO RESULT LOADED');
@@ -434,10 +454,14 @@ $('#restoreResult').addEventListener('click', async () => {
 $('#form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy || !serverReady) return;
+  if (!$('#image').files?.length) { goToStep('upload'); $('#image').reportValidity(); return; }
+  if (!$('#case').checkValidity()) { goToStep('configure'); $('#case').reportValidity(); return; }
   const formData = new FormData(event.currentTarget);
   clearResult(); busy = true; run.disabled = true;
   for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode', 'tta']) $('#' + id).disabled = true;
   loadingPanel.hidden = false;
+  setText('runningSummary', $('#case').value + ' · ' + ($('#tta').value === 'true' ? 'Full augmentation' : 'Faster inference') + ' · ' + $('#device').selectedOptions[0].textContent);
+  goToStep('run', true);
   setText('resultBadge', 'INFERENCE RUNNING');
   setHealth('ready', 'Request submitted. Inference can take many minutes; keep this tab open.');
   const started = Date.now();
@@ -458,6 +482,7 @@ $('#form').addEventListener('submit', async (event) => {
     $('#case').disabled = false; $('#uploadMode').disabled = false;
     $('#tta').disabled = !serverReady;
     $('#device').disabled = !serverReady; run.disabled = !serverReady;
+    goToStep(completedRun ? 'review' : 'configure', true);
     refreshSavedResults();
   }
 });
@@ -498,9 +523,11 @@ function applyTheme(dark) {
 }
 let preferredTheme;
 try { preferredTheme = localStorage.getItem('pansegai-theme'); } catch (_) {}
-applyTheme(preferredTheme ? preferredTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+applyTheme(preferredTheme ? preferredTheme === 'dark' : true);
 $('#themeToggle').addEventListener('click', () => {
   const dark = document.documentElement.dataset.theme !== 'dark';
   applyTheme(dark);
   try { localStorage.setItem('pansegai-theme', dark ? 'dark' : 'light'); } catch (_) {}
 });
+
+updateFlowNavigation();
