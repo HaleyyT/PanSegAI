@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="PanSegAI research console for reproducible pancreas segmentation review.">
+    <title>
+      PanSegAI | Research Console
+    </title>
+    <link rel="stylesheet" href="live.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <nav class="rail" aria-label="Primary navigation">
+        <a class="brand-mark" href="#segmentation" aria-label="PanSegAI home">
+          <span>
+            Pan
+          </span>
+          <span>
+            AI
+          </span>
+        </a>
+        <div class="nav-group">
+
+
+          <button class="nav-button" type="button" data-view="segmentation" aria-current="page">
+            <span class="nav-glyph">
+              ◎
+            </span>
+            <span class="nav-label">
+              Segmentation
+            </span>
+          </button>
+
+
+
+
+        </div>
+        <div class="nav-group">
+
+
+        </div>
+        <div class="rail-footer">
+          <span class="rail-version">
+            v0.8.0
+          </span>
+        </div>
+      </nav>
+      <div class="app-column">
+        <header class="topbar">
+          <div class="topbar-brand">
+            <div class="topbar-title">
+              PanSegAI
+            </div>
+            <div class="topbar-subtitle">
+              Pancreas Segmentation Research Platform
+            </div>
+          </div>
+          <div class="context-pills" aria-label="Active research context">
+            <span class="context-pill">
+              <strong>
+                Dataset
+              </strong>
+              <span id="topDataset">No result</span>
+            </span>
+            <span class="context-pill">
+              <strong>
+                Exposure
+              </strong>
+              <span id="topExposure">Not established</span>
+            </span>
+            <span class="context-pill">
+              <strong>
+                Model
+              </strong>
+              <span id="topModel">
+                Standard nnU-Net / Fold 2
+              </span>
+            </span>
+            <span class="context-pill locked">
+              <strong>
+                Protocol
+              </strong>
+              Frozen model
+            </span>
+          </div>
+          <div class="top-actions">
+
+            <button class="icon-button" id="exportButton" type="button" aria-label="Export evidence" title="Export evidence">
+              <span class="button-glyph">
+                ⇩
+              </span>
+            </button>
+            <button class="icon-button" id="helpButton" type="button" aria-label="Open help" title="Help">
+              <span class="button-glyph">
+                ?
+              </span>
+            </button>
+
+          </div>
+        </header>
+        <main class="content">
+          <section class="screen active" data-screen="segmentation" aria-labelledby="segmentation-title">
+            <div class="page-head">
+              <div>
+                <div class="page-kicker">
+                  Segmentation Workbench / Case review
+                </div>
+                <h1 id="segmentation-title">
+                  CT segmentation
+                </h1>
+                <p class="page-description">
+                  Inspect the prediction, quantify the boundary error, and trace this result back to its development protocol.
+                </p>
+              </div>
+              <div class="page-actions">
+                <span class="sample-badge" id="resultBadge">
+                  NO RESULT LOADED
+                </span>
+
+                <button class="button primary" id="focusRunButton" type="button">
+                  <span class="button-glyph">
+                    ◎
+                  </span>
+                  Run inference
+                </button>
+              </div>
+            </div>
+            <div class="workbench-grid">
+              <div class="viewer-column">
+                <section class="viewer-shell" aria-labelledby="viewer-title">
+                  <div class="viewer-toolbar">
+                    <div class="viewer-title">
+                      <strong id="viewer-title">
+                        AXIAL CT
+                      </strong>
+                      <span id="viewerSubtitle">
+                        Slice 42 of 113 / prediction overlay
+                      </span>
+                    </div>
+                    <div class="viewer-tools" aria-label="Viewer tools">
+                      <button class="viewer-tool" type="button" data-viewer-action="window" aria-label="Fixed CT window: level 40, width 400 HU" title="Fixed CT window: level 40, width 400 HU">
+                        ◐
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="zoom" aria-label="Zoom" title="Zoom">
+                        ＋
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="crosshair" aria-label="Toggle crosshair" title="Crosshair">
+                        ┼
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="measure" disabled aria-label="Measurement unavailable" title="Measurement unavailable">
+                        ↔
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="reset" aria-label="Reset viewer" title="Reset">
+                        ↺
+                      </button>
+                      <button class="viewer-tool" type="button" data-viewer-action="fullscreen" aria-label="Full screen viewer" title="Full screen">
+                        □
+                      </button>
+                    </div>
+                  </div>
+                  <div class="viewer-stage" id="viewerStage">
+                    <div class="image-frame" id="imageFrame">
+                      <img id="viewerBase" hidden alt="No CT loaded">
+                      <img id="viewerReference" hidden alt="Reference mask">
+                      <img id="viewerOverlay" hidden alt="Predicted whole-pancreas mask">
+                      <div class="measure-line" aria-hidden="true">
+                      </div>
+                    </div>
+                    <div class="viewer-hud">
+                      <div class="hud-stack">
+                        <span class="hud-chip">
+                          R · screen left
+                        </span>
+                        <span class="hud-chip">
+                          L · screen right
+                        </span>
+                      </div>
+                      <div class="hud-stack">
+                        <span class="hud-chip" id="viewerMode">
+                          PANSEGAI PREDICTION
+                        </span>
+                        <span class="hud-chip">
+                          WINDOW 40 / 400
+                        </span>
+                      </div>
+                    </div>
+                    <div class="viewer-legend" id="viewerLegend" aria-label="Segmentation legend">
+                      <div class="legend-row">
+                        <span class="legend-swatch prediction">
+                        </span>
+                        Prediction
+                      </div>
+                      <div class="legend-row">
+                        <span class="legend-swatch reference">
+                        </span>
+                        Reference
+                      </div>
+                    </div>
+                  </div>
+                  <div class="viewer-footer">
+                    <span>
+                      <strong>
+                        CT
+                      </strong>
+                      / PANCREAS TARGET / RAS
+                    </span>
+                    <span class="layer-summary">
+                      <span>
+                        <i class="legend-swatch prediction">
+                        </i>
+                        PanSegAI
+                      </span>
+                      <span id="overlayState">
+                        42% opacity
+                      </span>
+                    </span>
+                  </div>
+                </section>
+                <section class="slice-card" aria-labelledby="slice-title">
+                  <div class="slice-controls">
+                    <button type="button" id="previousSlice" disabled>Previous</button>
+                    <button type="button" id="nextSlice" disabled>Next</button>
+                    <label><input id="showPrediction" type="checkbox" checked disabled> Prediction</label>
+                    <label><input id="showReference" type="checkbox" checked disabled> Reference</label>
+                    <label>Opacity <input id="maskOpacity" type="range" min="0" max="100" value="42" disabled></label>
+                  </div>
+                  <div class="slice-topline">
+                    <span class="section-label" id="slice-title">
+                      Slice navigation
+                    </span>
+                    <span class="slice-readout">
+                      <strong id="sliceValue">
+                        42
+                      </strong>
+                      /
+                      <span id="sliceTotal">
+                        113
+                      </span>
+                    </span>
+                  </div>
+                  <div class="slice-range">
+                    <input id="sliceSlider" type="range" min="1" max="113" value="42" aria-label="Select CT slice">
+                    <div class="range-markers">
+                      <span>
+                        1
+                      </span>
+                      <span>
+                        predicted foreground voxels by slice
+                      </span>
+                      <span>
+                        113
+                      </span>
+                    </div>
+                  </div>
+                  <div class="profile" id="profile" role="group" aria-label="Predicted foreground area by slice; select a bar to navigate">
+                  </div>
+                  <div class="profile-legend">
+                    <span>
+                      <i class="selected">
+                      </i>
+                      selected slice
+                    </span>
+                    <span>
+                      <i>
+                      </i>
+                      low area
+                    </span>
+
+                  </div>
+                </section>
+                <div class="lower-grid">
+                  <section class="setup-card" id="inferenceSetup" aria-labelledby="setup-title">
+                    <div class="card-head">
+                      <div>
+                        <h2 id="setup-title">
+                          Run CT inference
+                        </h2>
+                        <p>
+                          Upload a 3D CT scan in Hounsfield units. Whole pancreas includes tumour. General uploads do not automatically establish that a scan is unseen.
+                        </p>
+                      </div>
+                      <span class="section-label">
+                        Input contract
+                      </span>
+                    </div>
+                    <div class="saved-controls"><label for="savedResult">Saved result fallback</label><select id="savedResult"><option value="">No saved results available</option></select><button type="button" id="restoreResult" disabled>Restore saved result</button><a id="maskDownload" download="prediction.nii.gz" hidden>Download mask</a><a id="metadataDownload" download="prediction.json" hidden>Download run metadata</a></div>
+                    <form id="form">
+                      <div class="form-grid">
+                        <div class="field"><label for="uploadMode">Upload mode</label><select id="uploadMode" name="mode"><option value="general" selected>General CT upload</option><option value="verified">Verified held-out evaluation</option></select><p class="field-help">Verified mode checks frozen source identity and fold membership. Do not use locked internal-test or external evaluation cases for demo preparation.</p></div>
+                        <div class="field">
+                          <label for="case">
+                            Case label
+                          </label>
+                          <input id="case" name="case_id" value="scan" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" aria-describedby="caseHelp">
+                          <p class="field-help">
+                            <span id="caseHelp">A display label, not proof of dataset membership or unseen status.</span>
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="model">
+                            Evaluation lane
+                          </label>
+                          <select id="model" name="model" disabled><option value="nnunet">Standard nnU-Net · merged target · fold 2</option><option disabled>TotalSegmentator — browser integration unavailable</option></select>
+                          <p class="field-help">
+                            The validated model bundle is fixed for this demonstration.
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="device">
+                            Execution device
+                          </label>
+                          <select id="device" name="device" disabled>
+                            <option value="auto" selected>Auto</option>
+                            <option value="cuda" disabled>CUDA GPU — checking</option>
+                            <option value="mps" disabled>Apple GPU (MPS) — checking</option>
+                            <option value="cpu">CPU</option>
+                          </select>
+                          <p class="field-help">
+                            Uses hardware on the inference server. Checking available devices…
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="image">
+                            CT image (.nii or .nii.gz)
+                          </label>
+                          <label class="file-control" id="imageControl" for="image">
+                            <strong id="imageName">
+                              Choose .nii or .nii.gz
+                            </strong>
+                            <span>
+                              Browse
+                            </span>
+                          </label>
+                          <input id="image" name="image" type="file" accept=".nii,.nii.gz,.gz,application/gzip,application/x-gzip,application/octet-stream" required class="native-file-input">
+                          <p class="field-help">
+                            Choose a valid 3D CT NIfTI. DICOM, MRI and 4D series are not supported.
+                          </p>
+                        </div>
+                        <div class="field">
+                          <label for="reference">
+                            Reference label (optional)
+                          </label>
+                          <label class="file-control" id="referenceControl" for="reference">
+                            <strong id="referenceName">
+                              Choose .nii or .nii.gz
+                            </strong>
+                            <span>
+                              Browse
+                            </span>
+                          </label>
+                          <input id="reference" name="reference" type="file" accept=".nii,.nii.gz,.gz,application/gzip,application/x-gzip,application/octet-stream" class="native-file-input">
+                          <p class="field-help">
+                            Optional matching mask on the same grid: 0 background, 1 pancreas, 2 tumour. Binary references must include tumour in label 1. General-upload metrics use your supplied reference; its case identity is not independently verified.
+                          </p>
+                        </div>
+                      </div>
+                      <div class="setup-actions">
+                        <div class="preflight preview" id="health">
+                          <span class="preflight-mark">
+                          </span>
+                          <span id="healthText">
+                            Checking the local model service.
+                          </span>
+                        </div>
+                        <button class="button primary" id="run" type="submit" disabled>
+                          Run segmentation
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                  <aside class="notice-card">
+                    <h3>
+                      Research boundary
+                    </h3>
+                    <p>
+                      <strong>
+                        RESEARCH USE ONLY.
+                      </strong>
+                      PanSegAI is a research demonstration, not a clinical service. Metrics describe the displayed case and must not be interpreted as a diagnosis.
+                    </p>
+                    <div class="notice-meta">
+                      <span>
+                        Measured: Dice / HD95
+                      </span>
+                      <span>
+                        Fold-2 checkpoint
+                      </span>
+                      <span>
+                        Check unseen status
+                      </span>
+                    </div>
+                  </aside>
+                </div>
+                <section class="loading-panel" id="loadingPanel" hidden aria-live="polite">
+                  <div class="loading-title">
+                    <strong>
+                      PanSegAI inference
+                    </strong>
+                    <span id="loadingStatus">
+                      Validating input bundle
+                    </span>
+                  </div>
+                </section>
+              </div>
+              <aside class="inspector" aria-label="Case analysis">
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Performance
+                    </h2>
+                    <span id="metricState">
+                      No live result yet
+                    </span>
+                  </div>
+                  <dl class="metric-stack">
+                    <div class="metric-item primary">
+                      <dt>
+                        Dice
+                      </dt>
+                      <dd id="dice">
+                        Not evaluated
+                      </dd>
+                    </div>
+                    <div class="metric-item">
+                      <dt>
+                        HD95
+                      </dt>
+                      <dd id="hd95">
+                        Not evaluated
+                      </dd>
+                    </div>
+                    <div class="metric-item">
+                      <dt>
+                        Precision
+                      </dt>
+                      <dd id="precision">
+                        Not evaluated
+                      </dd>
+                    </div>
+                    <div class="metric-item">
+                      <dt>
+                        IoU
+                      </dt>
+                      <dd id="iou">
+                        Not evaluated
+                      </dd>
+                    </div>
+                  </dl>
+                  <p class="metric-context" id="percentile">Run the verified case or restore a saved result.</p>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Morphology
+                    </h2>
+                    <span>
+                      Calculated
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Reference volume
+                      </span>
+                      <span id="referenceVolume">
+                        Not reported
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Predicted volume
+                      </span>
+                      <span id="predictionVolume">
+                        Not reported
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Volume error
+                      </span>
+                      <span id="volumeError">
+                        Not reported
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Components
+                      </span>
+                      <span id="components">
+                        Not reported
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Predicted voxels
+                      </span>
+                      <span id="voxels">
+                        Not reported
+                      </span>
+                    </div>
+                  </div>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Segmentation difference
+                    </h2>
+                    <span>
+                      Volume-level
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Error volume
+                      </span>
+                      <span id="errorVolume">Not evaluated</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Largest FP region
+                      </span>
+                      <span id="largestFp">Not evaluated</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Largest FN region
+                      </span>
+                      <span id="largestFn">Not evaluated</span>
+                    </div>
+                  </div>
+                  <div class="insight" id="sliceInsight" hidden style="margin-top:14px">
+                    <div class="insight-title">
+                      Boundary under-segmentation
+                    </div>
+                    <p>
+                      Largest local deviation is concentrated in the pancreatic head. This is a research annotation, not a clinical finding.
+                    </p>
+                    <span class="insight-tag">
+                      Heuristic / moderate
+                    </span>
+                  </div>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Case metadata
+                    </h2>
+                    <span>
+                      Source record
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Case
+                      </span>
+                      <span class="mono" id="metadataCase">Not evaluated</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Dataset
+                      </span>
+                      <span id="metadataDataset">Not established</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Modality
+                      </span>
+                      <span>
+                        CT
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Spacing
+                      </span>
+                      <span>
+                        <span id="scanSpacing">Not loaded</span>
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Orientation
+                      </span>
+                      <span>
+                        RAS
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Training exposure
+                      </span>
+                      <span id="metadataExposure">Not established</span>
+                    </div>
+                  </div>
+                </section>
+                <section class="inspector-section">
+                  <div class="inspector-heading">
+                    <h2>
+                      Model
+                    </h2>
+                    <span>
+                      Reproducibility
+                    </span>
+                  </div>
+                  <div class="data-list">
+                    <div class="data-row">
+                      <span>
+                        Selected lane
+                      </span>
+                      <span id="selectedLane">
+                        Standard nnU-Net · fold 2
+                      </span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Checkpoint
+                      </span>
+                      <span id="runCheckpoint">Not loaded</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Architecture
+                      </span>
+                      <span>Standard nnU-Net</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Target
+                      </span>
+                      <span id="runTarget">Pancreas + tumour union</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Inference
+                      </span>
+                      <span id="runDevice">Not run</span>
+                    </div>
+                    <div class="data-row">
+                      <span>
+                        Runtime
+                      </span>
+                      <span id="runtime">Not evaluated</span>
+                    </div>
+                  </div>
+                </section>
+              </aside>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite">
+    </div>
+    <script src="live.js">
+    </script>
+  </body>
+</html>

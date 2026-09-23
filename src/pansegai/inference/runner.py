@@ -18,7 +18,7 @@ import nibabel as nib
 import numpy as np
 
 from pansegai.inference.backends import InferenceBackend
-from pansegai.inference.io import load_ct_image, normalise_binary_mask, validate_output_paths
+from pansegai.inference.io import load_ct_image, normalise_label_mask, validate_output_paths
 
 
 @dataclass(frozen=True)
@@ -75,7 +75,7 @@ def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBack
     backend_result = backend.predict(image, device=device)
     inference_seconds = perf_counter() - inference_started
 
-    mask = normalise_binary_mask(backend_result.mask, image)
+    mask = normalise_label_mask(backend_result.mask, image, allowed_labels=backend_result.allowed_labels)
     mask_data = np.asanyarray(mask.dataobj)
 
     suffix = (".nii.gz" if mask_path.name.lower().endswith(".nii.gz") else ".nii")
@@ -88,7 +88,7 @@ def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBack
         nib.save(mask, staged_mask)
 
         saved_mask = nib.load(staged_mask)
-        normalise_binary_mask(saved_mask, image)
+        normalise_label_mask(saved_mask, image, allowed_labels=backend_result.allowed_labels)
 
         if (saved_mask.get_data_dtype() != np.dtype(np.uint8)):
             raise ValueError("Saved mask datatype is not uint8.")

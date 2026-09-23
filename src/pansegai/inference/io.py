@@ -109,6 +109,22 @@ def validate_output_paths(input_path: Path, output_path: Path, *, overwrite: boo
 
 def normalise_binary_mask(prediction: nib.Nifti1Image | nib.Nifti2Image, reference: nib.Nifti1Image | nib.Nifti2Image,) -> nib.Nifti1Image | nib.Nifti2Image:
     """Validate and materialise a binary mask on the reference grid."""
+    return normalise_label_mask(prediction, reference, allowed_labels={0, 1})
+
+
+def normalise_label_mask(
+    prediction: nib.Nifti1Image | nib.Nifti2Image,
+    reference: nib.Nifti1Image | nib.Nifti2Image,
+    *,
+    allowed_labels: set[int] | frozenset[int],
+) -> nib.Nifti1Image | nib.Nifti2Image:
+    """Validate and materialise a discrete label map on the reference grid.
+
+    ``allowed_labels`` is declared by the backend/model contract. Keeping this
+    check here means a multiclass exploratory model cannot silently be written
+    as a binary pancreas mask, and a binary model cannot accidentally emit an
+    unknown class.
+    """
     validate_nifti_geometry(prediction, reference)
 
     try:
@@ -125,11 +141,22 @@ def normalise_binary_mask(prediction: nib.Nifti1Image | nib.Nifti2Image, referen
 
     labels = np.unique(data)
 
-    if not np.isin(labels, [0, 1]).all():
-        raise ValueError("Prediction must be binary with labels 0 and 1; " f"got {labels[:10].tolist()}.")
+    if (not allowed_labels) or (0 not in allowed_labels):
+        raise ValueError("Allowed prediction labels must include background label 0.")
 
-    binary = np.asarray(data, dtype=np.uint8).copy()
-    mask = reference.__class__(binary, reference.affine.copy(),)
+    if not np.isin(labels, sorted(allowed_labels)).all():
+        if set(allowed_labels) == {0, 1}:
+            raise ValueError(
+                "Prediction must be binary with labels 0 and 1; "
+                f"got {labels[:10].tolist()}."
+            )
+        raise ValueError(
+            "Prediction contains labels outside the backend contract; "
+            f"allowed={sorted(allowed_labels)}, got={labels[:10].tolist()}."
+        )
+
+    discrete = np.asarray(data, dtype=np.uint8).copy()
+    mask = reference.__class__(discrete, reference.affine.copy(),)
 
     spatial_unit, time_unit = reference.header.get_xyzt_units()
     mask.header.set_xyzt_units(spatial_unit, time_unit)
