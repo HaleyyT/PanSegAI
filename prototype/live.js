@@ -279,6 +279,9 @@ async function preflight() {
     const response = await fetch(API_BASE + '/healthz');
     const data = await response.json();
     configureDevices(data);
+    $('#tta').value = data.test_time_augmentation_enabled === false ? 'false' : 'true';
+    $('#tta').disabled = !data.ready || busy;
+    describeTta();
     serverReady = Boolean(data.ready);
     run.disabled = !serverReady || busy;
 
@@ -337,6 +340,8 @@ function showServerResult(data) {
   setText('resultBadge', saved ? 'SAVED RESULT · NO NEW INFERENCE' : 'FRESH INFERENCE COMPLETE');
   setText('runCheckpoint', backend.checkpoint || 'Not recorded');
   setText('runDevice', data.device || 'Not recorded');
+  const ttaLabel = backend.test_time_augmentation_enabled === true ? 'On · full augmentation' : backend.test_time_augmentation_enabled === false ? 'Off · faster inference' : 'Not recorded';
+  setText('runTta', ttaLabel);
   setText('runtime', data.runtime_seconds != null ? formatNumber(data.runtime_seconds, 1) + ' s (total)' : 'Not recorded');
   setText('selectedLane', 'Standard nnU-Net · fold 2');
   setText('topModel', 'Standard nnU-Net / Fold 2');
@@ -364,7 +369,7 @@ function showServerResult(data) {
   setText('largestFn', formatMillilitres(metrics.largest_false_negative_component_ml));
   setText('metadataCase', data.case_id);
   setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh fold-2 result. ') + (data.metrics ? 'Whole-volume pancreas + tumour union metrics.' : 'No reference supplied; metrics are unavailable.'));
-  setText('percentile', $('#percentile').textContent + ' ' + exposure + (context.mode === 'general' && data.metrics ? '. Reference supplied by user; identity unverified.' : '.'));
+  setText('percentile', $('#percentile').textContent + ' ' + exposure + '. Augmentation: ' + ttaLabel + (context.mode === 'general' && data.metrics ? '. Reference supplied by user; identity unverified.' : '.'));
   setHealth('ready', saved ? 'Saved result restored. No new inference performed.' : `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
 
   if (data.slice_stack) {
@@ -392,7 +397,7 @@ function clearResult() {
   profile.replaceChildren();
   for (const id of ['viewerBase', 'viewerOverlay', 'viewerReference', 'maskDownload', 'metadataDownload']) $('#' + id).hidden = true;
   for (const id of ['sliceSlider', 'previousSlice', 'nextSlice', 'showPrediction', 'showReference', 'maskOpacity', 'exportButton']) $('#' + id).disabled = true;
-  for (const id of ['dice','hd95','precision','iou','referenceVolume','predictionVolume','volumeError','components','voxels','errorVolume','largestFp','largestFn','runtime','metadataCase','scanSpacing','runCheckpoint','runDevice']) setText(id, 'Not evaluated');
+  for (const id of ['dice','hd95','precision','iou','referenceVolume','predictionVolume','volumeError','components','voxels','errorVolume','largestFp','largestFn','runtime','metadataCase','scanSpacing','runCheckpoint','runDevice','runTta']) setText(id, 'Not evaluated');
   setText('sliceValue', '—'); setText('sliceTotal', '—');
   $$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
   setText('metricState', 'No result'); setText('resultBadge', 'NO RESULT LOADED');
@@ -431,7 +436,7 @@ $('#form').addEventListener('submit', async (event) => {
   if (busy || !serverReady) return;
   const formData = new FormData(event.currentTarget);
   clearResult(); busy = true; run.disabled = true;
-  for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode']) $('#' + id).disabled = true;
+  for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode', 'tta']) $('#' + id).disabled = true;
   loadingPanel.hidden = false;
   setText('resultBadge', 'INFERENCE RUNNING');
   setHealth('ready', 'Request submitted. Inference can take many minutes; keep this tab open.');
@@ -451,6 +456,7 @@ $('#form').addEventListener('submit', async (event) => {
     clearInterval(timer); busy = false; loadingPanel.hidden = true;
     $('#image').disabled = false; $('#reference').disabled = false;
     $('#case').disabled = false; $('#uploadMode').disabled = false;
+    $('#tta').disabled = !serverReady;
     $('#device').disabled = !serverReady; run.disabled = !serverReady;
     refreshSavedResults();
   }
@@ -479,3 +485,22 @@ $('#uploadMode').addEventListener('change', () => {
 clearResult();
 preflight();
 refreshSavedResults();
+
+function describeTta() {
+  setText('ttaHelp', $('#tta').value === 'true' ? 'Combines mirrored predictions. Slower; may improve segmentation. Applies to the next run.' : 'Skips mirrored predictions to reduce computation; segmentation may be less accurate. Applies to the next run.');
+}
+$('#tta').addEventListener('change', describeTta);
+
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#themeToggle').setAttribute('aria-pressed', String(dark));
+  $('#themeToggle').textContent = dark ? 'Light mode' : 'Dark mode';
+}
+let preferredTheme;
+try { preferredTheme = localStorage.getItem('pansegai-theme'); } catch (_) {}
+applyTheme(preferredTheme ? preferredTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+$('#themeToggle').addEventListener('click', () => {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  applyTheme(dark);
+  try { localStorage.setItem('pansegai-theme', dark ? 'dark' : 'light'); } catch (_) {}
+});

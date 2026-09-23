@@ -148,3 +148,41 @@ def test_health_remains_available_and_second_run_rejected(client, monkeypatch):
         finally:
             release.set()
         assert first.result().status_code == 200
+
+
+@pytest.mark.parametrize('requested,disabled', [('true', False), ('false', True)])
+def test_tta_choice_reaches_backend(client, monkeypatch, requested, disabled):
+    api, _ = client
+    settings = []
+    monkeypatch.setattr(web, 'choose_device', lambda *a, **kw: 'cpu')
+    def backend(*args, **kwargs):
+        settings.append(kwargs['disable_tta'])
+        return SimpleNamespace()
+    monkeypatch.setattr(web, 'NNUNetV2Backend', backend)
+    response = api.post('/api/infer', data={'case_id': 'pancreas_004', 'tta': requested}, files={'image': ('ct.nii', b'fixture')})
+    assert response.status_code == 200, response.text
+    assert settings == [disabled]
+
+
+@pytest.mark.parametrize('disabled', [False, True])
+def test_tta_omission_keeps_launch_default(client, monkeypatch, tmp_path, disabled):
+    api, _ = client
+    settings = []
+    def backend(*args, **kwargs):
+        if 'disable_tta' in kwargs:
+            settings.append(kwargs['disable_tta'])
+        return SimpleNamespace(_load_contract=lambda: None)
+    monkeypatch.setattr(web, 'NNUNetV2Backend', backend)
+    monkeypatch.setattr(web, 'choose_device', lambda *a, **kw: 'cpu')
+    api = TestClient(web.create_fold2_app(model_root=tmp_path/'model', protocol_manifest=tmp_path/'manifest.csv', output_root=tmp_path/'default-results', device='cpu', disable_tta=disabled))
+    assert api.get('/healthz').json()['test_time_augmentation_enabled'] is not disabled
+    response = api.post('/api/infer', data={'case_id': 'pancreas_004'}, files={'image': ('ct.nii', b'fixture')})
+    assert response.status_code == 200, response.text
+    assert settings == [disabled]
+
+
+def test_invalid_tta_rejected_before_inference(client):
+    api, seen = client
+    response = api.post('/api/infer', data={'case_id': 'pancreas_004', 'tta': 'maybe'}, files={'image': ('ct.nii', b'fixture')})
+    assert response.status_code == 422
+    assert not seen

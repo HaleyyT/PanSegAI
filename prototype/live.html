@@ -85,6 +85,7 @@
             </span>
           </div>
           <div class="top-actions">
+            <button class="button" id="themeToggle" type="button" aria-pressed="false">Dark mode</button>
 
             <button class="icon-button" id="exportButton" type="button" aria-label="Export evidence" title="Export evidence">
               <span class="button-glyph">
@@ -319,6 +320,15 @@
                           <p class="field-help">
                             Uses hardware on the inference server. Checking available devices…
                           </p>
+                        </div>
+                        <div class="field inference-options">
+                          <label for="tta">Inference setting</label>
+                          <select id="tta" name="tta" aria-describedby="ttaHelp ttaEvidence" disabled>
+                            <option value="false">Faster · augmentation off</option>
+                            <option value="true">Full augmentation · slower</option>
+                          </select>
+                          <p class="field-help" id="ttaHelp">Checking server default…</p>
+                          <details class="tradeoff-note"><summary>Measured speed–accuracy trade-off</summary><p id="ttaEvidence">On one held-out CT (pancreas_004), fold 2, CUDA GTX 1650: augmentation off took 5m 15s (Dice 0.7740; HD95 10.03 mm); full augmentation took 29m 48s (Dice 0.7863; HD95 9.28 mm). Faster inference reduced Dice by 1.23 percentage points and increased HD95 by 0.75 mm. This is one scan, not an average or a timing guarantee. Both settings use the same checkpoint.</p></details>
                         </div>
                         <div class="field">
                           <label for="image">
@@ -637,6 +647,8 @@
                         Inference
                       </span>
                       <span id="runDevice">Not run</span>
+                    </div>
+                    <div class="data-row"><span>Augmentation</span><span id="runTta">Not evaluated</span>
                     </div>
                     <div class="data-row">
                       <span>

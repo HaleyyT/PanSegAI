@@ -127,7 +127,7 @@ def create_fold2_app(
 
     @app.get("/healthz")
     def health() -> dict[str, object]:
-        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "devices": device_options()}
+        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "test_time_augmentation_enabled": not disable_tta, "devices": device_options()}
 
     @app.get("/api/results")
     def saved_results() -> list[dict[str, str]]:
@@ -142,7 +142,7 @@ def create_fold2_app(
         return records
 
     @app.post("/api/infer")
-    def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified")) -> dict[str, object]:
+    def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified"), tta: bool | None = Form(None)) -> dict[str, object]:
         if not inference_lock.acquire(blocking=False):
             raise HTTPException(409, "An inference is already running. Wait for it to finish.")
         try:
@@ -152,6 +152,7 @@ def create_fold2_app(
                 resolved_device = choose_device(requested_device if requested_device is not None else device, allow_mps=True)
             except (RuntimeError, ValueError) as exc:
                 raise HTTPException(400, str(exc)) from exc
+            tta_enabled = not disable_tta if tta is None else tta
             started = perf_counter()
             job_id = uuid4().hex
             destination = outputs / job_id
@@ -185,10 +186,10 @@ def create_fold2_app(
                         demo_case_id=case_id if mode == "verified" else None,
                         preprocessing_workers=preprocessing_workers,
                         export_workers=export_workers,
-                        disable_tta=disable_tta,
+                        disable_tta=not tta_enabled,
                     )
                     prediction = scratch / "prediction.nii.gz"
-                    logging.getLogger("uvicorn.error").info("Starting fold-2 inference: case=%s device=%s tta=%s job=%s", case_id, resolved_device, not disable_tta, job_id)
+                    logging.getLogger("uvicorn.error").info("Starting fold-2 inference: case=%s device=%s tta=%s job=%s", case_id, resolved_device, tta_enabled, job_id)
                     run_inference(image_path, prediction, backend=backend, device=resolved_device)
                     metadata_path = prediction.with_name("prediction.json")
                     run_metadata = json.loads(metadata_path.read_text())
