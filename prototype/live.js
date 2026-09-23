@@ -9,7 +9,6 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 // The console runs from the FastAPI server on port 8020. It also supports the
 // static port-4173 preview during development by calling that local service.
 const API_BASE = window.location.port === '4173' ? 'http://127.0.0.1:8020' : '';
-const DEMO_CASE_ID = 'pancreas_004';
 let completedRun = null;
 let serverReady = false;
 let busy = false;
@@ -286,7 +285,7 @@ async function preflight() {
     if (data.ready) {
       setHealth(
         'ready',
-        `Ready. ${data.target_version || 'Configured target'} on ${data.evidence_status || 'development evidence'}.`,
+        'Model ready. Choose general upload or verified held-out evaluation.',
       );
       run.disabled = busy;
     } else {
@@ -329,6 +328,10 @@ function showServerResult(data) {
   const foregroundDice = metrics.dice;
   const saved = data.result_kind !== "fresh";
   const backend = data.provenance?.backend || {};
+  const context = data.upload_context || data.provenance?.upload_context || {};
+  const exposure = {HELD_OUT_BY_FOLD_2: 'Held out by fold 2', SEEN_BY_FOLD_2: 'Seen in fold-2 training', UNKNOWN: 'Unknown — unseen status not verified'}[context.training_exposure] || 'Not recorded';
+  for (const id of ['topExposure', 'metadataExposure']) setText(id, exposure);
+  for (const id of ['topDataset', 'metadataDataset']) setText(id, context.dataset || 'Not recorded');
 
   setText('metricState', saved ? 'Saved result' : 'Fresh inference');
   setText('resultBadge', saved ? 'SAVED RESULT · NO NEW INFERENCE' : 'FRESH INFERENCE COMPLETE');
@@ -361,6 +364,7 @@ function showServerResult(data) {
   setText('largestFn', formatMillilitres(metrics.largest_false_negative_component_ml));
   setText('metadataCase', data.case_id);
   setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh fold-2 result. ') + (data.metrics ? 'Whole-volume pancreas + tumour union metrics.' : 'No reference supplied; metrics are unavailable.'));
+  setText('percentile', $('#percentile').textContent + ' ' + exposure + (context.mode === 'general' && data.metrics ? '. Reference supplied by user; identity unverified.' : '.'));
   setHealth('ready', saved ? 'Saved result restored. No new inference performed.' : `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
 
   if (data.slice_stack) {
@@ -390,9 +394,11 @@ function clearResult() {
   for (const id of ['sliceSlider', 'previousSlice', 'nextSlice', 'showPrediction', 'showReference', 'maskOpacity', 'exportButton']) $('#' + id).disabled = true;
   for (const id of ['dice','hd95','precision','iou','referenceVolume','predictionVolume','volumeError','components','voxels','errorVolume','largestFp','largestFn','runtime','metadataCase','scanSpacing','runCheckpoint','runDevice']) setText(id, 'Not evaluated');
   setText('sliceValue', '—'); setText('sliceTotal', '—');
-  $('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
+  $$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
   setText('metricState', 'No result'); setText('resultBadge', 'NO RESULT LOADED');
-  setText('percentile', 'Run the verified case or restore a saved result.');
+  for (const id of ['topExposure', 'metadataExposure', 'topDataset', 'metadataDataset']) setText(id, 'Not established');
+  setText('segmentation-title', 'CT segmentation');
+  setText('percentile', 'Upload a CT or restore a saved result.');
   setText('viewerSubtitle', 'No CT loaded');
 }
 
@@ -423,12 +429,9 @@ $('#restoreResult').addEventListener('click', async () => {
 $('#form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy || !serverReady) return;
-  if ($('#case').value !== DEMO_CASE_ID) {
-    setHealth('bad', 'This guarded demo accepts ' + DEMO_CASE_ID + ' only.'); return;
-  }
   const formData = new FormData(event.currentTarget);
   clearResult(); busy = true; run.disabled = true;
-  for (const id of ['image', 'reference', 'device', 'restoreResult']) $('#' + id).disabled = true;
+  for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode']) $('#' + id).disabled = true;
   loadingPanel.hidden = false;
   setText('resultBadge', 'INFERENCE RUNNING');
   setHealth('ready', 'Request submitted. Inference can take many minutes; keep this tab open.');
@@ -447,6 +450,7 @@ $('#form').addEventListener('submit', async (event) => {
   } finally {
     clearInterval(timer); busy = false; loadingPanel.hidden = true;
     $('#image').disabled = false; $('#reference').disabled = false;
+    $('#case').disabled = false; $('#uploadMode').disabled = false;
     $('#device').disabled = !serverReady; run.disabled = !serverReady;
     refreshSavedResults();
   }
@@ -468,6 +472,10 @@ $('#exportButton').addEventListener('click', () => {
   window.open(`${API_BASE}${completedRun.viewer}`, '_blank', 'noopener');
 });
 
+$('#uploadMode').addEventListener('change', () => {
+  const verified = $('#uploadMode').value === 'verified';
+  setText('caseHelp', verified ? 'Enter the exact frozen development case ID. Image hash and fold-2 held-out membership must match.' : 'A display label, not proof of dataset membership or unseen status.');
+});
 clearResult();
 preflight();
 refreshSavedResults();

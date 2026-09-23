@@ -28,6 +28,7 @@ from pansegai.inference.fold2 import (
     validate_fold2_demo_request,
 )
 from pansegai.inference.runner import run_inference
+from pansegai.inference.uploads import classify_upload, validate_case_id
 from pansegai.web.slice_stack import export_slice_stack
 
 
@@ -126,7 +127,7 @@ def create_fold2_app(
 
     @app.get("/healthz")
     def health() -> dict[str, object]:
-        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_DEVELOPMENT_ONLY", "device": device, "devices": device_options()}
+        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "devices": device_options()}
 
     @app.get("/api/results")
     def saved_results() -> list[dict[str, str]]:
@@ -134,14 +135,14 @@ def create_fold2_app(
         for path in sorted(outputs.glob("*/response.json"), key=lambda p: p.stat().st_mtime, reverse=True):
             try:
                 data = json.loads(path.read_text())
-                if data.get("case_id") == "pancreas_004":
+                if isinstance(data, dict) and data.get("case_id"):
                     records.append({"url": f"/results/{path.parent.name}/response.json", "label": f"{data['case_id']} · saved {path.parent.name}"})
             except (OSError, ValueError):
                 continue
         return records
 
     @app.post("/api/infer")
-    def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device")) -> dict[str, object]:
+    def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified")) -> dict[str, object]:
         if not inference_lock.acquire(blocking=False):
             raise HTTPException(409, "An inference is already running. Wait for it to finish.")
         try:
@@ -163,12 +164,25 @@ def create_fold2_app(
                     reference_path = scratch / "reference.nii.gz"
                     reference_path = _save_upload(reference, reference_path)
                 try:
-                    verified = validate_fold2_demo_request(input_path=image_path, model_root=model_root, protocol_manifest=protocol_manifest, case_id=case_id)
+                    validate_case_id(case_id)
+                    if mode == "verified":
+                        verified = validate_fold2_demo_request(input_path=image_path, model_root=model_root, protocol_manifest=protocol_manifest, case_id=case_id)
+                        if reference_path is not None:
+                            validate_fold2_demo_reference(reference_path, verified.manifest_row)
+                        active_contract = verified.contract
+                        upload_context = {"mode": "verified", "training_exposure": "HELD_OUT_BY_FOLD_2", "dataset": "MSD Task07", "source_identity": "FROZEN_BYTE_MATCH"}
+                    elif mode == "general":
+                        active_contract = contract
+                        upload_context = classify_upload(image_path, case_id=case_id, original_filename=image.filename or "", protocol_manifest=protocol_manifest, contract=contract)
+                    else:
+                        raise ValueError("Upload mode must be general or verified.")
+                    mapped_reference: Path | None = None
                     if reference_path is not None:
-                        validate_fold2_demo_reference(reference_path, verified.manifest_row)
+                        mapped_reference = map_reference_labels(reference_path=reference_path, image_path=image_path, target_mapping=dict(active_contract["target_mapping"]), output_path=scratch / "mapped_reference.nii.gz")
+                    upload_context["reference_identity"] = ("FROZEN_BYTE_MATCH" if mode == "verified" else "USER_SUPPLIED_GEOMETRY_AND_LABELS_CHECKED") if reference_path is not None else "NOT_PROVIDED"
                     backend = NNUNetV2Backend(
-                        verified.model_root,
-                        demo_case_id=case_id,
+                        model_root,
+                        demo_case_id=case_id if mode == "verified" else None,
                         preprocessing_workers=preprocessing_workers,
                         export_workers=export_workers,
                         disable_tta=disable_tta,
@@ -176,17 +190,18 @@ def create_fold2_app(
                     prediction = scratch / "prediction.nii.gz"
                     logging.getLogger("uvicorn.error").info("Starting fold-2 inference: case=%s device=%s tta=%s job=%s", case_id, resolved_device, not disable_tta, job_id)
                     run_inference(image_path, prediction, backend=backend, device=resolved_device)
-                    mapped_reference: Path | None = None
-                    if reference_path is not None:
-                        mapped_reference = map_reference_labels(reference_path=reference_path, image_path=image_path, target_mapping=dict(verified.contract["target_mapping"]), output_path=scratch / "mapped_reference.nii.gz")
-                    names = {1: "pancreas + tumour union"} if len(set(dict(verified.contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"}
-                    render_demo_views(image_path=image_path, prediction_path=prediction, reference_path=mapped_reference, output_dir=destination, title=f"PanSegAI | {verified.contract['target_mapping_version']} | {case_id}", target_name=str(verified.contract["target_mapping_version"]), label_names=names, run_metadata_path=prediction.with_name("prediction.json"))
+                    metadata_path = prediction.with_name("prediction.json")
+                    run_metadata = json.loads(metadata_path.read_text())
+                    run_metadata["upload_context"] = upload_context
+                    metadata_path.write_text(json.dumps(run_metadata, indent=2) + "\n")
+                    names = {1: "pancreas + tumour union"} if len(set(dict(active_contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"}
+                    render_demo_views(image_path=image_path, prediction_path=prediction, reference_path=mapped_reference, output_dir=destination, title=f"PanSegAI | {active_contract['target_mapping_version']} | {case_id}", target_name=str(active_contract["target_mapping_version"]), label_names=names, run_metadata_path=prediction.with_name("prediction.json"))
                     slice_stack = export_slice_stack(image_path, prediction, mapped_reference, destination)
                     shutil.copy2(prediction, destination / "prediction.nii.gz")
                     shutil.copy2(prediction.with_name("prediction.json"), destination / "prediction.json")
                     metrics: dict[str, object] | None = None
                     if mapped_reference is not None:
-                        labels = frozenset(int(value) for value in dict(verified.contract["target_mapping"]).values())
+                        labels = frozenset(int(value) for value in dict(active_contract["target_mapping"]).values())
                         # This supplements Dice with the v1 physical-space metrics
                         # required for an honest one-case demonstration. NSD remains
                         # explicitly absent until a prospective tolerance is frozen.
@@ -199,7 +214,7 @@ def create_fold2_app(
                     raise HTTPException(400, str(exc)) from exc
             base = f"/results/{job_id}"
             metadata = json.loads((destination / "prediction.json").read_text())
-            response = {"result_kind": "fresh", "runtime_seconds": round(perf_counter() - started, 3), "provenance": metadata, "metadata": f"{base}/prediction.json", "device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
+            response = {"upload_context": upload_context, "result_kind": "fresh", "runtime_seconds": round(perf_counter() - started, 3), "provenance": metadata, "metadata": f"{base}/prediction.json", "device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
             (destination / "response.json").write_text(json.dumps(response, indent=2) + "\n")
             logging.getLogger("uvicorn.error").info("Completed fold-2 inference: job=%s total_seconds=%s", job_id, response["runtime_seconds"])
             return response

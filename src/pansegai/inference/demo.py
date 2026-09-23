@@ -59,6 +59,8 @@ def map_reference_labels(
     validate_nifti_geometry(reference, image)
     source = np.asanyarray(reference.dataobj)
     mapping = {int(source_label): int(target_label) for source_label, target_label in target_mapping.items()}
+    if source.dtype.kind not in "biuf" or not np.isfinite(source).all() or not np.isin(source, list(mapping)).all():
+        raise ValueError("Reference must contain finite integer labels from the target mapping (0/1/2 for MSD).")
     unknown = set(int(value) for value in np.unique(source)).difference(mapping)
     if unknown:
         raise ValueError(f"Reference contains labels absent from the target mapping: {sorted(unknown)}")

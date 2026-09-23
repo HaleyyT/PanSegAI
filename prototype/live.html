@@ -61,13 +61,13 @@
               <strong>
                 Dataset
               </strong>
-              MSD Task07
+              <span id="topDataset">No result</span>
             </span>
             <span class="context-pill">
               <strong>
-                Split
+                Exposure
               </strong>
-              Development
+              <span id="topExposure">Not established</span>
             </span>
             <span class="context-pill">
               <strong>
@@ -81,7 +81,7 @@
               <strong>
                 Protocol
               </strong>
-              v1.0 LOCKED
+              Frozen model
             </span>
           </div>
           <div class="top-actions">
@@ -107,7 +107,7 @@
                   Segmentation Workbench / Case review
                 </div>
                 <h1 id="segmentation-title">
-                  pancreas_004
+                  CT segmentation
                 </h1>
                 <p class="page-description">
                   Inspect the prediction, quantify the boundary error, and trace this result back to its development protocol.
@@ -274,10 +274,10 @@
                     <div class="card-head">
                       <div>
                         <h2 id="setup-title">
-                          Run development inference
+                          Run CT inference
                         </h2>
                         <p>
-                          Upload the frozen development CT and optional original reference (labels 0/1/2). Tumour is included in the whole-pancreas target.
+                          Upload a 3D CT scan in Hounsfield units. Whole pancreas includes tumour. General uploads do not automatically establish that a scan is unseen.
                         </p>
                       </div>
                       <span class="section-label">
@@ -287,13 +287,14 @@
                     <div class="saved-controls"><label for="savedResult">Saved result fallback</label><select id="savedResult"><option value="">No saved results available</option></select><button type="button" id="restoreResult" disabled>Restore saved result</button><a id="maskDownload" download="prediction.nii.gz" hidden>Download mask</a><a id="metadataDownload" download="prediction.json" hidden>Download run metadata</a></div>
                     <form id="form">
                       <div class="form-grid">
+                        <div class="field"><label for="uploadMode">Upload mode</label><select id="uploadMode" name="mode"><option value="general" selected>General CT upload</option><option value="verified">Verified held-out evaluation</option></select><p class="field-help">Verified mode checks frozen source identity and fold membership. Do not use locked internal-test or external evaluation cases for demo preparation.</p></div>
                         <div class="field">
                           <label for="case">
-                            Development case ID
+                            Case label
                           </label>
-                          <input id="case" name="case_id" value="pancreas_004" readonly aria-describedby="caseHelp">
+                          <input id="case" name="case_id" value="scan" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" aria-describedby="caseHelp">
                           <p class="field-help">
-                            <span id="caseHelp">This verified fold-2 demonstration accepts <code>pancreas_004</code> only.</span>
+                            <span id="caseHelp">A display label, not proof of dataset membership or unseen status.</span>
                           </p>
                         </div>
                         <div class="field">
@@ -321,7 +322,7 @@
                         </div>
                         <div class="field">
                           <label for="image">
-                            Derived CT image
+                            CT image (.nii or .nii.gz)
                           </label>
                           <label class="file-control" id="imageControl" for="image">
                             <strong id="imageName">
@@ -333,7 +334,7 @@
                           </label>
                           <input id="image" name="image" type="file" accept=".nii,.nii.gz,.gz,application/gzip,application/x-gzip,application/octet-stream" required class="native-file-input">
                           <p class="field-help">
-                            Choose the verified original <code>pancreas_004.nii.gz</code> from <code>imagesTr</code>. The service verifies the content before inference.
+                            Choose a valid 3D CT NIfTI. DICOM, MRI and 4D series are not supported.
                           </p>
                         </div>
                         <div class="field">
@@ -350,7 +351,7 @@
                           </label>
                           <input id="reference" name="reference" type="file" accept=".nii,.nii.gz,.gz,application/gzip,application/x-gzip,application/octet-stream" class="native-file-input">
                           <p class="field-help">
-                            Choose the matching <code>pancreas_004.nii.gz</code> from <code>labelsTr</code> to calculate Dice.
+                            Optional matching mask on the same grid: 0 background, 1 pancreas, 2 tumour. Binary references must include tumour in label 1. General-upload metrics use your supplied reference; its case identity is not independently verified.
                           </p>
                         </div>
                       </div>
@@ -363,7 +364,7 @@
                           </span>
                         </div>
                         <button class="button primary" id="run" type="submit" disabled>
-                          Run unseen-fold segmentation
+                          Run segmentation
                         </button>
                       </div>
                     </form>
@@ -376,17 +377,17 @@
                       <strong>
                         RESEARCH USE ONLY.
                       </strong>
-                      PanSegAI is a research demonstration, not a clinical service. Metrics describe this development case and must not be interpreted as a diagnosis.
+                      PanSegAI is a research demonstration, not a clinical service. Metrics describe the displayed case and must not be interpreted as a diagnosis.
                     </p>
                     <div class="notice-meta">
                       <span>
                         Measured: Dice / HD95
                       </span>
                       <span>
-                        Development OOF
+                        Fold-2 checkpoint
                       </span>
                       <span>
-                        Protocol locked
+                        Check unseen status
                       </span>
                     </div>
                   </aside>
@@ -561,9 +562,7 @@
                       <span>
                         Dataset
                       </span>
-                      <span>
-                        MSD Task07
-                      </span>
+                      <span id="metadataDataset">Not established</span>
                     </div>
                     <div class="data-row">
                       <span>
@@ -591,11 +590,9 @@
                     </div>
                     <div class="data-row">
                       <span>
-                        Split
+                        Training exposure
                       </span>
-                      <span>
-                        Development
-                      </span>
+                      <span id="metadataExposure">Not established</span>
                     </div>
                   </div>
                 </section>
