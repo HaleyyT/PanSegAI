@@ -1,7 +1,7 @@
 /*
  * PanSegAI Week 8 research console interactions.
- * Backend contract: GET /healthz and POST /api/demo.
- * Model selection is a comparison lane until model-specific bundles are connected.
+ * Backend contract: GET /healthz and POST /api/infer.
+ * One verified standard nnU-Net fold; saved results are explicitly labelled.
  */
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -11,6 +11,8 @@ const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selec
 const API_BASE = window.location.port === '4173' ? 'http://127.0.0.1:8020' : '';
 const DEMO_CASE_ID = 'pancreas_004';
 let completedRun = null;
+let serverReady = false;
+let busy = false;
 
 const toast = $('#toast');
 let toastTimer;
@@ -27,7 +29,8 @@ function showToast(message) {
 // ---------------------------------------------------------------------------
 
 function setView(view) {
-  $$('.screen').forEach((screen) => {
+  if (view !== 'segmentation') return;
+  $('.screen').forEach((screen) => {
     screen.classList.toggle('active', screen.dataset.screen === view);
   });
 
@@ -42,7 +45,7 @@ $$('[data-view]').forEach((button) => {
   button.addEventListener('click', () => setView(button.dataset.view));
 });
 
-$('#openCasesButton').addEventListener('click', () => setView('cases'));
+
 
 $('#focusRunButton').addEventListener('click', () => {
   setView('segmentation');
@@ -68,7 +71,7 @@ profile.replaceChildren();
 $('#sliceValue').textContent = '—';
 $('#sliceTotal').textContent = '—';
 $$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
-$('#viewerSubtitle').textContent = 'Illustrative preview · run inference to browse the scan';
+$('#viewerSubtitle').textContent = 'No CT loaded · run inference or restore a saved result';
 
 function loadSliceImage(url) {
   return new Promise((resolve, reject) => {
@@ -92,6 +95,7 @@ async function setSlice(value) {
     ]);
     if (token !== sliceRequest) return;
     $('#viewerBase').src = layers[0].src;
+    $('#viewerBase').hidden = false;
     $('#viewerOverlay').src = layers[1].src;
     if (layers[2]) $('#viewerReference').src = layers[2].src;
     displayedSlice = slice;
@@ -227,25 +231,8 @@ $('#reference').addEventListener('change', () => {
   updateFileControl($('#reference'), '#referenceName', '#referenceControl');
 });
 
-const MODEL_LABELS = {
-  totalsegmentator: 'TotalSegmentator',
-  nnunet: 'Standard nnU-Net',
-  pansegai: 'PanSegAI improvement',
-};
-
-const modelSelect = $('#model');
-
-modelSelect.addEventListener('change', () => {
-  const label = MODEL_LABELS[modelSelect.value];
-
-  $('#selectedLane').textContent = label;
-  $('#topModel').textContent = `${label} / Fold 2`;
-  showToast(`${label} selected for this research comparison.`);
-});
-
-// Keep the execution boundary visible beside the comparison selector.
 $('#model').closest('.field').querySelector('.field-help').textContent =
-  'Display choice only. This server runs the validated fold-2 model bundle selected at startup.';
+  'This server executes standard nnU-Net, fold 2, with the merged pancreas + tumour target. TotalSegmentator is not connected.';
 
 // ---------------------------------------------------------------------------
 // Backend preflight and inference lifecycle
@@ -293,13 +280,15 @@ async function preflight() {
     const response = await fetch(API_BASE + '/healthz');
     const data = await response.json();
     configureDevices(data);
+    serverReady = Boolean(data.ready);
+    run.disabled = !serverReady || busy;
 
     if (data.ready) {
       setHealth(
         'ready',
         `Ready. ${data.target_version || 'Configured target'} on ${data.evidence_status || 'development evidence'}.`,
       );
-      run.disabled = false;
+      run.disabled = busy;
     } else {
       setHealth(
         'bad',
@@ -307,29 +296,14 @@ async function preflight() {
       );
     }
   } catch (error) {
+    serverReady = false;
+    run.disabled = true;
     setHealth('bad', 'Backend unavailable. Start the PanSegAI local server, then refresh this page.');
   }
 }
 
 const loadingPanel = $('#loadingPanel');
 const loadingStatus = $('#loadingStatus');
-
-function setLoadingStep(activeStep) {
-  const steps = ['Preprocess', 'Inference', 'Postprocess'];
-
-  steps.forEach((name, index) => {
-    const element = $(`#step${name}`);
-    element.classList.toggle('complete', index < activeStep);
-    element.classList.toggle('active', index === activeStep);
-    $('.step-mark', element).textContent = index < activeStep ? '✓' : String(index + 1);
-  });
-
-  loadingStatus.textContent = activeStep === 0
-    ? 'Validating input bundle'
-    : activeStep === 1
-      ? 'Running assigned OOF fold'
-      : 'Writing evidence pack';
-}
 
 function setText(id, value) {
   const element = $(`#${id}`);
@@ -352,19 +326,31 @@ function formatSignedPercent(value, digits = 1) {
 
 function showServerResult(data) {
   const metrics = data.metrics || {};
-  const perClassDice = metrics.per_class_dice || {};
-  const foregroundDice = metrics.dice ?? perClassDice['1'];
+  const foregroundDice = metrics.dice;
+  const saved = data.result_kind !== "fresh";
+  const backend = data.provenance?.backend || {};
 
-  setText('metricState', 'Live result');
+  setText('metricState', saved ? 'Saved result' : 'Fresh inference');
+  setText('resultBadge', saved ? 'SAVED RESULT · NO NEW INFERENCE' : 'FRESH INFERENCE COMPLETE');
+  setText('runCheckpoint', backend.checkpoint || 'Not recorded');
+  setText('runDevice', data.device || 'Not recorded');
+  setText('runtime', data.runtime_seconds != null ? formatNumber(data.runtime_seconds, 1) + ' s (total)' : 'Not recorded');
+  setText('selectedLane', 'Standard nnU-Net · fold 2');
+  setText('topModel', 'Standard nnU-Net / Fold 2');
+  setText('segmentation-title', data.case_id);
+  for (const [id, url] of [['maskDownload', data.mask], ['metadataDownload', data.metadata]]) {
+    const link = $('#' + id); link.hidden = !url; if (url) link.href = API_BASE + url;
+  }
+  $('#exportButton').disabled = !data.viewer;
   setText('dice', formatNumber(foregroundDice, 4));
-  setText('hd95', metrics.hd95_mm != null && Number.isFinite(Number(metrics.hd95_mm)) ? `${formatNumber(metrics.hd95_mm, 2)} mm` : 'Undefined');
+  setText('hd95', metrics.hd95_mm != null && Number.isFinite(Number(metrics.hd95_mm)) ? `${formatNumber(metrics.hd95_mm, 2)} mm` : (data.metrics ? 'Undefined' : 'Not evaluated'));
   setText('precision', formatNumber(metrics.precision, 4));
   setText('iou', formatNumber(metrics.iou, 4));
   setText('referenceVolume', formatMillilitres(metrics.reference_volume_ml));
   setText('predictionVolume', formatMillilitres(metrics.prediction_volume_ml));
   setText(
     'volumeError',
-    Number.isFinite(Number(metrics.absolute_volume_error_ml))
+    metrics.absolute_volume_error_ml != null && Number.isFinite(Number(metrics.absolute_volume_error_ml))
       ? `${formatMillilitres(metrics.absolute_volume_error_ml)} (${formatSignedPercent(metrics.relative_volume_error_pct)})`
       : 'Not evaluated',
   );
@@ -373,9 +359,9 @@ function showServerResult(data) {
   setText('errorVolume', formatMillilitres(metrics.symmetric_difference_volume_ml));
   setText('largestFp', formatMillilitres(metrics.largest_false_positive_component_ml));
   setText('largestFn', formatMillilitres(metrics.largest_false_negative_component_ml));
-  setText('metadataCase', $('#case').value);
-  setText('percentile', 'Fresh fold-2 result');
-  setHealth('ready', `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
+  setText('metadataCase', data.case_id);
+  setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh fold-2 result. ') + (data.metrics ? 'Whole-volume pancreas + tumour union metrics.' : 'No reference supplied; metrics are unavailable.'));
+  setHealth('ready', saved ? 'Saved result restored. No new inference performed.' : `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
 
   if (data.slice_stack) {
     mountSliceStack(data.slice_stack, data.case_id || $('#case').value);
@@ -392,81 +378,83 @@ function showServerResult(data) {
 
   completedRun = data;
 
-  showToast('Fresh prediction, mask and multi-plane viewer are ready.');
+  showToast(saved ? 'Saved result restored.' : 'Fresh prediction, mask and evidence are ready.');
 }
+
+function clearResult() {
+  completedRun = null;
+  sliceStack = null;
+  sliceRequest++;
+  profile.replaceChildren();
+  for (const id of ['viewerBase', 'viewerOverlay', 'viewerReference', 'maskDownload', 'metadataDownload']) $('#' + id).hidden = true;
+  for (const id of ['sliceSlider', 'previousSlice', 'nextSlice', 'showPrediction', 'showReference', 'maskOpacity', 'exportButton']) $('#' + id).disabled = true;
+  for (const id of ['dice','hd95','precision','iou','referenceVolume','predictionVolume','volumeError','components','voxels','errorVolume','largestFp','largestFn','runtime','metadataCase','scanSpacing','runCheckpoint','runDevice']) setText(id, 'Not evaluated');
+  setText('sliceValue', '—'); setText('sliceTotal', '—');
+  $('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
+  setText('metricState', 'No result'); setText('resultBadge', 'NO RESULT LOADED');
+  setText('percentile', 'Run the verified case or restore a saved result.');
+  setText('viewerSubtitle', 'No CT loaded');
+}
+
+async function refreshSavedResults() {
+  try {
+    const response = await fetch(API_BASE + '/api/results');
+    if (!response.ok) return;
+    const results = await response.json();
+    const select = $('#savedResult'); select.replaceChildren();
+    for (const item of results) {
+      const option = document.createElement('option'); option.value = item.url; option.textContent = item.label; select.appendChild(option);
+    }
+    if (!results.length) { const option = document.createElement('option'); option.value = ''; option.textContent = 'No saved results available'; select.appendChild(option); }
+    $('#restoreResult').disabled = busy || !results.length;
+  } catch (_) { $('#restoreResult').disabled = true; }
+}
+
+$('#restoreResult').addEventListener('click', async () => {
+  if (busy || !$('#savedResult').value) return;
+  try {
+    const response = await fetch(API_BASE + $('#savedResult').value);
+    if (!response.ok) throw new Error('Saved result could not be loaded.');
+    const data = await response.json();
+    clearResult(); showServerResult({...data, result_kind: 'saved'});
+  } catch (error) { setHealth('bad', error.message); }
+});
 
 $('#form').addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (busy || !serverReady) return;
   if ($('#case').value !== DEMO_CASE_ID) {
-    setHealth('bad', `This guarded live demo accepts ${DEMO_CASE_ID} only. Choose that exact CT and matching label.`);
-    return;
+    setHealth('bad', 'This guarded demo accepts ' + DEMO_CASE_ID + ' only.'); return;
   }
-  run.disabled = true;
+  const formData = new FormData(event.currentTarget);
+  clearResult(); busy = true; run.disabled = true;
+  for (const id of ['image', 'reference', 'device', 'restoreResult']) $('#' + id).disabled = true;
   loadingPanel.hidden = false;
-  setLoadingStep(0);
-  loadingPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
+  setText('resultBadge', 'INFERENCE RUNNING');
+  setHealth('ready', 'Request submitted. Inference can take many minutes; keep this tab open.');
+  const started = Date.now();
+  const reportWait = () => { loadingStatus.textContent = 'Waiting for server · ' + Math.floor((Date.now() - started) / 1000) + ' s elapsed. Stage progress is not available.'; };
+  reportWait(); const timer = setInterval(reportWait, 1000);
   try {
-    const response = await fetch(API_BASE + '/api/infer', {
-      method: 'POST',
-      body: new FormData(event.currentTarget),
-    });
-
-    setLoadingStep(1);
+    const response = await fetch(API_BASE + '/api/infer', {method: 'POST', body: formData});
     const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || 'Inference failed.');
-
-    setLoadingStep(2);
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Inference failed.');
     showServerResult(data);
-    await new Promise((resolve) => setTimeout(resolve, 240));
-    loadingPanel.hidden = true;
   } catch (error) {
-    loadingPanel.hidden = true;
-    setHealth('bad', error.message || 'Inference failed.');
+    setText('resultBadge', 'REQUEST FAILED · NO RESULT');
+    setHealth('bad', (error.message || 'Inference failed.') + (error instanceof TypeError ? ' A lost connection does not cancel server work. Check server logs before retrying.' : ''));
     showToast(error.message || 'Inference failed.');
   } finally {
-    run.disabled = false;
+    clearInterval(timer); busy = false; loadingPanel.hidden = true;
+    $('#image').disabled = false; $('#reference').disabled = false;
+    $('#device').disabled = !serverReady; run.disabled = !serverReady;
+    refreshSavedResults();
   }
-});
-
-// ---------------------------------------------------------------------------
-// Case explorer
-// ---------------------------------------------------------------------------
-
-$$('#caseTable tbody tr').forEach((row) => {
-  row.addEventListener('click', () => {
-    const caseId = row.dataset.case;
-    $('#case').value = caseId;
-    setText('metadataCase', caseId);
-    setView('segmentation');
-    showToast(`${caseId} opened in the segmentation workbench.`);
-  });
-});
-
-$('#caseSearch').addEventListener('input', (event) => {
-  const query = event.target.value.toLowerCase().trim();
-
-  $$('#caseTable tbody tr').forEach((row) => {
-    row.hidden = query && !row.dataset.case.includes(query);
-  });
-});
-
-$('#clearFilters').addEventListener('click', () => {
-  $('#caseSearch').value = '';
-  $$('#caseTable tbody tr').forEach((row) => {
-    row.hidden = false;
-  });
-  showToast('Case filters cleared.');
 });
 
 // ---------------------------------------------------------------------------
 // Utility actions
 // ---------------------------------------------------------------------------
-
-$('#searchButton').addEventListener('click', () => {
-  setView('cases');
-  setTimeout(() => $('#caseSearch').focus(), 120);
-});
 
 $('#helpButton').addEventListener('click', () => {
   showToast('Use the slider, Previous/Next or area profile to browse axial slices. Metrics describe the whole volume.');
@@ -480,8 +468,6 @@ $('#exportButton').addEventListener('click', () => {
   window.open(`${API_BASE}${completedRun.viewer}`, '_blank', 'noopener');
 });
 
-$('#provenanceExport').addEventListener('click', () => {
-  showToast('Provenance export is available from the connected evidence endpoint.');
-});
-
+clearResult();
 preflight();
+refreshSavedResults();

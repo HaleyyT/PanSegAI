@@ -1947,3 +1947,21 @@ input[type=range] {
 .profile-bar { padding: 0; border: 0; min-width: 1px; flex: 1; cursor: pointer; }
 .viewer-stage:fullscreen { width: 100vw; height: 100vh; }
 .viewer-stage:fullscreen .image-frame { width: min(85vw, 85vh); }
+
+/* Release controls: explicit unavailable state and keyboard access. */
+[hidden] { display: none !important; }
+button:disabled, select:disabled { opacity: .55; cursor: not-allowed; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #8056cf; outline-offset: 3px; }
+.file-control:focus-within { outline: 3px solid #8056cf; outline-offset: 3px; }
+.native-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.saved-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 22px; }
+.saved-controls select { max-width: 100%; min-width: 0; }
+.saved-controls button, .saved-controls select { padding: 9px; border: 1px solid #ccd5df; border-radius: 6px; }
+.data-row > span:last-child { overflow-wrap: anywhere; text-align: right; min-width: 0; }
+.image-frame { width: min(88%, 640px); }
+.profile { gap: 2px; }
+@media (max-width: 760px) { .image-frame { width: 94%; } .saved-controls { align-items: stretch; flex-direction: column; } }
+
+.viewer-column > *, .lower-grid > * { min-width: 0; }
+@media (max-width: 1100px) { .workbench-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .lower-grid, .form-grid { grid-template-columns: minmax(0, 1fr); } }

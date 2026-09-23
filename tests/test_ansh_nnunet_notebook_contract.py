@@ -127,7 +127,9 @@ def test_preprocessing_notebook_smoke_binds_a_frozen_protocol_and_derives_223_ca
     for cell in cells[:3]:
         exec(compile(cell, "generated_preprocess_smoke", "exec"), scope)
 
-    prepared = next(work.rglob("Dataset901_MSDTask07CT"))
+    prepared_roots = list(work.glob("*/nnUNet_raw/Dataset901_MSDTask07CT"))
+    assert len(prepared_roots) == 1
+    prepared = prepared_roots[0]
     assert len(list((prepared / "imagesTr").glob("*_0000.nii.gz"))) == 223
     assert len(list((prepared / "labelsTr").glob("*.nii.gz"))) == 223
     assert set(np.unique(np.asarray(nib.load(str(prepared / "labelsTr/pancreas_000.nii.gz")).dataobj))) == expected_values

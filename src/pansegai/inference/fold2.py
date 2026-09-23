@@ -46,6 +46,8 @@ def validate_fold2_demo_request(
     validation = root / str(contract.get("validation_relative_path", "")) / f"{case_id}.nii.gz"
     if not validation.is_file():
         raise ValueError(f"{case_id} is not present among this fold-2 bundle's validation predictions.")
+    if contract.get("frozen_manifest_sha256") != sha256_file(protocol_manifest.expanduser().resolve()):
+        raise ValueError("Protocol manifest hash does not match the frozen model contract.")
     with protocol_manifest.expanduser().resolve().open(newline="", encoding="utf-8") as file:
         matches = [row for row in csv.DictReader(file) if row.get("case_id") == case_id]
     if len(matches) != 1:
