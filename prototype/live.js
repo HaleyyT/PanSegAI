@@ -8,7 +8,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 // The console runs from the FastAPI server on port 8020. It also supports the
 // static port-4173 preview during development by calling that local service.
-const API_BASE = window.location.port === '8020' ? '' : 'http://127.0.0.1:8020';
+const API_BASE = window.location.port === '4173' ? 'http://127.0.0.1:8020' : '';
 const DEMO_CASE_ID = 'pancreas_004';
 let completedRun = null;
 
@@ -59,41 +59,103 @@ $('.brand-mark').addEventListener('click', (event) => {
 // ---------------------------------------------------------------------------
 
 const profile = $('#profile');
-
-for (let index = 1; index <= 56; index += 1) {
-  const bar = document.createElement('span');
-  const flaggedSlices = [9, 10, 11, 31, 32, 33, 45];
-
-  bar.className = `profile-bar${flaggedSlices.includes(index) ? ' flagged' : ''}`;
-  bar.dataset.profileIndex = index;
-  profile.appendChild(bar);
-}
-
 const sliceSlider = $('#sliceSlider');
+let sliceStack = null;
+let sliceRequest = 0;
+let displayedSlice = 1;
+sliceSlider.disabled = true;
+profile.replaceChildren();
+$('#sliceValue').textContent = '—';
+$('#sliceTotal').textContent = '—';
+$$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
+$('#viewerSubtitle').textContent = 'Illustrative preview · run inference to browse the scan';
 
-function setSlice(value) {
-  const slice = Number(value);
-
-  $('#sliceValue').textContent = slice;
-  $('#viewerSubtitle').textContent = `Slice ${slice} of ${sliceSlider.max} / prediction overlay`;
-
-  $$('.profile-bar').forEach((bar) => {
-    const barSlice = Math.round((Number(bar.dataset.profileIndex) / 56) * 113);
-    bar.classList.toggle('selected', barSlice === slice);
+function loadSliceImage(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Could not load slice. Try again.'));
+    image.src = url;
   });
 }
 
-sliceSlider.addEventListener('input', (event) => setSlice(event.target.value));
-
-$$('.profile-bar').forEach((bar) => {
-  bar.addEventListener('click', () => {
-    const slice = Math.max(1, Math.round((Number(bar.dataset.profileIndex) / 56) * 113));
+async function setSlice(value) {
+  if (!sliceStack) return;
+  const slice = Math.max(1, Math.min(sliceStack.count, Number(value)));
+  const token = ++sliceRequest;
+  const prefix = `${API_BASE}${sliceStack.base_url}/${String(slice - 1).padStart(4, '0')}`;
+  try {
+    const layers = await Promise.all([
+      loadSliceImage(`${prefix}_ct.png`),
+      loadSliceImage(`${prefix}_prediction.png`),
+      sliceStack.reference_present ? loadSliceImage(`${prefix}_reference.png`) : Promise.resolve(null),
+    ]);
+    if (token !== sliceRequest) return;
+    $('#viewerBase').src = layers[0].src;
+    $('#viewerOverlay').src = layers[1].src;
+    if (layers[2]) $('#viewerReference').src = layers[2].src;
+    displayedSlice = slice;
     sliceSlider.value = slice;
-    setSlice(slice);
-  });
-});
+    $('#sliceValue').textContent = slice;
+    $('#viewerSubtitle').textContent = `${sliceStack.case_id} · axial slice ${slice} of ${sliceStack.count}`;
+    $('#viewerBase').alt = `${sliceStack.case_id}, axial CT slice ${slice}`;
+    $('#previousSlice').disabled = slice === 1;
+    $('#nextSlice').disabled = slice === sliceStack.count;
+    $$('.profile-bar').forEach(bar => bar.classList.toggle('selected', Number(bar.dataset.slice) === slice));
+    updateLayers();
+  } catch (error) {
+    if (token !== sliceRequest) return;
+    sliceSlider.value = displayedSlice;
+    showToast(error.message);
+  }
+}
 
-setSlice(sliceSlider.value);
+function updateLayers() {
+  $('#viewerOverlay').hidden = !sliceStack || !$('#showPrediction').checked;
+  $('#viewerReference').hidden = !sliceStack?.reference_present || !$('#showReference').checked;
+  $('#imageFrame').style.setProperty('--mask-opacity', Number($('#maskOpacity').value) / 100);
+  $('#overlayState').textContent = `${$('#maskOpacity').value}% opacity`;
+}
+
+function mountSliceStack(stack, caseId) {
+  sliceStack = {...stack, case_id: caseId};
+  sliceRequest++;
+  sliceSlider.max = stack.count;
+  sliceSlider.disabled = false;
+  $('#sliceTotal').textContent = stack.count;
+  setText('scanSpacing', stack.spacing_mm.map(x => x.toFixed(2)).join(' × ') + ' mm');
+  $('#sliceInsight').hidden = true;
+  const markers = $$('.range-markers span');
+  markers[0].textContent = '1';
+  markers[markers.length - 1].textContent = stack.count;
+  $('#imageFrame').style.aspectRatio = String(stack.display_aspect);
+  $('#showPrediction').disabled = false;
+  $('#showReference').disabled = !stack.reference_present;
+  $('#maskOpacity').disabled = false;
+  const referenceLegend = $$('.legend-row', $('#viewerLegend'))[1];
+  if (referenceLegend) referenceLegend.hidden = !stack.reference_present;
+  profile.replaceChildren();
+  const maximum = Math.max(1, ...stack.prediction_voxels_by_slice);
+  stack.prediction_voxels_by_slice.forEach((area, index) => {
+    const bar = document.createElement('button');
+    bar.type = 'button';
+    bar.className = 'profile-bar';
+    bar.dataset.slice = index + 1;
+    bar.style.height = `${Math.max(3, area / maximum * 100)}%`;
+    bar.title = `Slice ${index + 1}: ${area} predicted voxels`;
+    bar.setAttribute('aria-label', bar.title);
+    bar.addEventListener('click', () => setSlice(index + 1));
+    profile.appendChild(bar);
+  });
+  setSlice(stack.initial_index + 1);
+}
+
+sliceSlider.addEventListener('input', event => setSlice(event.target.value));
+$('#previousSlice').addEventListener('click', () => setSlice(displayedSlice - 1));
+$('#nextSlice').addEventListener('click', () => setSlice(displayedSlice + 1));
+['showPrediction', 'showReference', 'maskOpacity'].forEach(id => {
+  $(`#${id}`).addEventListener('input', updateLayers);
+});
 
 const imageFrame = $('#imageFrame');
 const viewerStage = $('#viewerStage');
@@ -112,20 +174,18 @@ $$('.viewer-tool').forEach((button) => {
       button.classList.toggle('active');
     }
 
-    if (action === 'measure') {
-      imageFrame.classList.toggle('measure');
-      button.classList.toggle('active');
-    }
+    if (action === 'measure') showToast('Distance measurement is not implemented.');
 
     if (action === 'reset') {
       imageFrame.classList.remove('zoomed', 'measure');
       viewerStage.classList.remove('crosshair');
       $$('.viewer-tool').forEach((tool) => tool.classList.remove('active'));
+      if (sliceStack) setSlice(sliceStack.initial_index + 1);
       showToast('Viewer reset to the default slice view.');
     }
 
     if (action === 'window') {
-      showToast('Window and level controls are available in the connected volume viewer.');
+      showToast('CT display uses a fixed window: level 40 HU, width 400 HU.');
     }
 
     if (action === 'fullscreen') {
@@ -200,10 +260,39 @@ function setHealth(kind, message) {
   healthText.textContent = message;
 }
 
+function configureDevices(data) {
+  const select = $('#device');
+  const help = select.closest('.field').querySelector('.field-help');
+  if (!Array.isArray(data.devices)) {
+    select.disabled = true;
+    help.textContent = 'Device selection unavailable on this server (or saved-result preview).';
+    return;
+  }
+  select.replaceChildren();
+  for (const item of data.devices) {
+    const option = document.createElement('option');
+    option.value = item.value;
+    option.textContent = item.label + (item.available ? '' : ' — unavailable');
+    option.disabled = !item.available;
+    option.title = item.reason || '';
+    select.appendChild(option);
+  }
+  const available = data.devices.filter(item => item.available);
+  select.value = available.some(item => item.value === data.device) ? data.device : (available[0]?.value || 'cpu');
+  select.disabled = !data.ready || !available.length;
+  function describe() {
+    const selected = data.devices.find(item => item.value === select.value);
+    help.textContent = `Runs on the server. ${selected?.resolved ? 'Selected runtime: ' + selected.resolved + '.' : ''}`;
+  }
+  select.onchange = describe;
+  describe();
+}
+
 async function preflight() {
   try {
     const response = await fetch(API_BASE + '/healthz');
     const data = await response.json();
+    configureDevices(data);
 
     if (data.ready) {
       setHealth(
@@ -248,15 +337,15 @@ function setText(id, value) {
 }
 
 function formatNumber(value, digits = 3) {
-  return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : 'Not evaluated';
+  return value != null && Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : 'Not evaluated';
 }
 
 function formatMillilitres(value, digits = 2) {
-  return Number.isFinite(Number(value)) ? `${Number(value).toFixed(digits)} mL` : 'Not evaluated';
+  return value != null && Number.isFinite(Number(value)) ? `${Number(value).toFixed(digits)} mL` : 'Not evaluated';
 }
 
 function formatSignedPercent(value, digits = 1) {
-  return Number.isFinite(Number(value))
+  return value != null && Number.isFinite(Number(value))
     ? `${Number(value) >= 0 ? '+' : ''}${Number(value).toFixed(digits)}%`
     : 'Not evaluated';
 }
@@ -264,11 +353,11 @@ function formatSignedPercent(value, digits = 1) {
 function showServerResult(data) {
   const metrics = data.metrics || {};
   const perClassDice = metrics.per_class_dice || {};
-  const foregroundDice = perClassDice['1'];
+  const foregroundDice = metrics.dice ?? perClassDice['1'];
 
   setText('metricState', 'Live result');
   setText('dice', formatNumber(foregroundDice, 4));
-  setText('hd95', Number.isFinite(Number(metrics.hd95_mm)) ? `${formatNumber(metrics.hd95_mm, 2)} mm` : 'Undefined');
+  setText('hd95', metrics.hd95_mm != null && Number.isFinite(Number(metrics.hd95_mm)) ? `${formatNumber(metrics.hd95_mm, 2)} mm` : 'Undefined');
   setText('precision', formatNumber(metrics.precision, 4));
   setText('iou', formatNumber(metrics.iou, 4));
   setText('referenceVolume', formatMillilitres(metrics.reference_volume_ml));
@@ -286,14 +375,19 @@ function showServerResult(data) {
   setText('largestFn', formatMillilitres(metrics.largest_false_negative_component_ml));
   setText('metadataCase', $('#case').value);
   setText('percentile', 'Fresh fold-2 result');
-  setHealth('ready', 'Inference and evidence generation completed.');
+  setHealth('ready', `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
 
-  if (data.axial) {
-    $('#viewerBase').src = `${API_BASE}${data.axial}?v=${Date.now()}`;
-    $('#viewerBase').alt = `Fresh axial evidence overlay for ${$('#case').value}`;
-    $('#viewerOverlay').hidden = true;
-    $('#viewerSubtitle').textContent =
-      `${$('#case').value} / fresh model prediction overlay`;
+  if (data.slice_stack) {
+    mountSliceStack(data.slice_stack, data.case_id || $('#case').value);
+  } else {
+    sliceStack = null;
+    sliceRequest++;
+    sliceSlider.disabled = true;
+    $('#previousSlice').disabled = true;
+    $('#nextSlice').disabled = true;
+    $('#viewerBase').src = `${API_BASE}${data.axial}`;
+    updateLayers();
+    $('#viewerSubtitle').textContent = 'Static evidence report · slice navigation unavailable';
   }
 
   completedRun = data;
@@ -375,7 +469,7 @@ $('#searchButton').addEventListener('click', () => {
 });
 
 $('#helpButton').addEventListener('click', () => {
-  showToast('Use the slice profile to jump to disagreement review slices. Metrics remain tied to the current protocol.');
+  showToast('Use the slider, Previous/Next or area profile to browse axial slices. Metrics describe the whole volume.');
 });
 
 $('#exportButton').addEventListener('click', () => {

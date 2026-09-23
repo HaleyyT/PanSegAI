@@ -234,6 +234,7 @@
                   <div class="viewer-stage" id="viewerStage">
                     <div class="image-frame" id="imageFrame">
                       <img id="viewerBase" src="assets/amos_slice_plain.png" alt="Preview CT slice. A fresh result replaces it after inference.">
+                      <img id="viewerReference" hidden alt="Reference mask">
                       <img id="viewerOverlay" src="assets/amos_slice_mask_overlay.png" alt="Pancreas segmentation overlay">
                       <div class="measure-line" aria-hidden="true">
                       </div>
@@ -241,10 +242,10 @@
                     <div class="viewer-hud">
                       <div class="hud-stack">
                         <span class="hud-chip">
-                          L
+                          R · screen left
                         </span>
                         <span class="hud-chip">
-                          R
+                          L · screen right
                         </span>
                       </div>
                       <div class="hud-stack">
@@ -289,6 +290,13 @@
                   </div>
                 </section>
                 <section class="slice-card" aria-labelledby="slice-title">
+                  <div class="slice-controls">
+                    <button type="button" id="previousSlice" disabled>Previous</button>
+                    <button type="button" id="nextSlice" disabled>Next</button>
+                    <label><input id="showPrediction" type="checkbox" checked disabled> Prediction</label>
+                    <label><input id="showReference" type="checkbox" checked disabled> Reference</label>
+                    <label>Opacity <input id="maskOpacity" type="range" min="0" max="100" value="42" disabled></label>
+                  </div>
                   <div class="slice-topline">
                     <span class="section-label" id="slice-title">
                       Slice navigation
@@ -310,14 +318,14 @@
                         1
                       </span>
                       <span>
-                        pancreas area by slice
+                        predicted foreground voxels by slice
                       </span>
                       <span>
                         113
                       </span>
                     </div>
                   </div>
-                  <div class="profile" id="profile" role="img" aria-label="Pancreas area profile across the volume">
+                  <div class="profile" id="profile" role="group" aria-label="Predicted foreground area by slice; select a bar to navigate">
                   </div>
                   <div class="profile-legend">
                     <span>
@@ -330,11 +338,7 @@
                       </i>
                       low area
                     </span>
-                    <span>
-                      <i class="flagged">
-                      </i>
-                      disagreement review
-                    </span>
+
                   </div>
                 </section>
                 <div class="lower-grid">
@@ -381,12 +385,13 @@
                             Execution device
                           </label>
                           <select id="device" name="device" disabled>
-                            <option value="mps" selected>
-                              Apple MPS GPU
-                            </option>
+                            <option value="auto" selected>Auto</option>
+                            <option value="cuda" disabled>CUDA GPU — checking</option>
+                            <option value="mps" disabled>Apple GPU (MPS) — checking</option>
+                            <option value="cpu">CPU</option>
                           </select>
                           <p class="field-help">
-                            This Mac runs the local demo on its Apple GPU.
+                            Uses hardware on the inference server. Checking available devices…
                           </p>
                         </div>
                         <div class="field">
@@ -601,7 +606,7 @@
                       Segmentation difference
                     </h2>
                     <span>
-                      Slice-level
+                      Volume-level
                     </span>
                   </div>
                   <div class="data-list">
@@ -630,7 +635,7 @@
                       </span>
                     </div>
                   </div>
-                  <div class="insight" style="margin-top:14px">
+                  <div class="insight" id="sliceInsight" style="margin-top:14px">
                     <div class="insight-title">
                       Boundary under-segmentation
                     </div>
@@ -681,7 +686,7 @@
                         Spacing
                       </span>
                       <span>
-                        0.78 × 0.78 × 2.50 mm
+                        <span id="scanSpacing">Not loaded</span>
                       </span>
                     </div>
                     <div class="data-row">

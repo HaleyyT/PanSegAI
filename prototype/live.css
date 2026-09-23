@@ -1935,3 +1935,15 @@ input[type=range] {
     min-height:296px
   }
 }
+
+/* Live slice stack: preserve physical aspect and show no plot margins. */
+.image-frame img { object-fit: contain; }
+.image-frame [hidden] { display: none !important; }
+#viewerOverlay, #viewerReference { opacity: var(--mask-opacity, .42); filter: none; }
+.slice-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 16px; }
+.slice-controls label { display: flex; align-items: center; gap: 6px; }
+.slice-controls button { padding: 7px 12px; border: 1px solid #ccd5df; border-radius: 6px; cursor: pointer; }
+.slice-controls input[type=range] { width: 100px; }
+.profile-bar { padding: 0; border: 0; min-width: 1px; flex: 1; cursor: pointer; }
+.viewer-stage:fullscreen { width: 100vw; height: 100vh; }
+.viewer-stage:fullscreen .image-frame { width: min(85vw, 85vh); }

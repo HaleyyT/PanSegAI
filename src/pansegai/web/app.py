@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from pansegai.inference.backends import NNUNetV2Backend
+from pansegai.inference.backends import NNUNetV2Backend, choose_device
 from pansegai.inference.demo import (
     live_binary_metrics,
     map_reference_labels,
@@ -25,6 +25,23 @@ from pansegai.inference.fold2 import (
     validate_fold2_demo_request,
 )
 from pansegai.inference.runner import run_inference
+from pansegai.web.slice_stack import export_slice_stack
+
+
+def device_options() -> list[dict[str, object]]:
+    """Report devices available to this server's nnU-Net runtime."""
+    options = []
+    for value, label in (("auto", "Auto (CUDA → Apple MPS → CPU)"),
+                         ("cuda", "CUDA GPU"), ("mps", "Apple GPU (MPS)"),
+                         ("cpu", "CPU")):
+        try:
+            resolved = choose_device(value, allow_mps=True)
+            options.append({"value": value, "label": label, "available": True,
+                            "resolved": resolved, "reason": None})
+        except (RuntimeError, ValueError) as exc:
+            options.append({"value": value, "label": label, "available": False,
+                            "resolved": None, "reason": str(exc)})
+    return options
 
 
 def _page() -> str:
@@ -100,12 +117,16 @@ def create_fold2_app(
 
     @app.get("/healthz")
     def health() -> dict[str, object]:
-        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_DEVELOPMENT_ONLY", "device": device}
+        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_DEVELOPMENT_ONLY", "device": device, "devices": device_options()}
 
     @app.post("/api/infer")
-    async def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None)) -> dict[str, object]:
+    async def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device")) -> dict[str, object]:
         if configured_error is not None:
             raise HTTPException(503, f"Model configuration is invalid: {configured_error}")
+        try:
+            resolved_device = choose_device(requested_device if requested_device is not None else device, allow_mps=True)
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(400, str(exc)) from exc
         job_id = uuid4().hex
         destination = outputs / job_id
         with TemporaryDirectory(prefix="pansegai-web-") as temporary:
@@ -128,12 +149,13 @@ def create_fold2_app(
                     disable_tta=disable_tta,
                 )
                 prediction = scratch / "prediction.nii.gz"
-                run_inference(image_path, prediction, backend=backend, device=device)
+                run_inference(image_path, prediction, backend=backend, device=resolved_device)
                 mapped_reference: Path | None = None
                 if reference_path is not None:
                     mapped_reference = map_reference_labels(reference_path=reference_path, image_path=image_path, target_mapping=dict(verified.contract["target_mapping"]), output_path=scratch / "mapped_reference.nii.gz")
                 names = {1: "pancreas + tumour union"} if len(set(dict(verified.contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"}
                 render_demo_views(image_path=image_path, prediction_path=prediction, reference_path=mapped_reference, output_dir=destination, title=f"PanSegAI | {verified.contract['target_mapping_version']} | {case_id}", target_name=str(verified.contract["target_mapping_version"]), label_names=names, run_metadata_path=prediction.with_name("prediction.json"))
+                slice_stack = export_slice_stack(image_path, prediction, mapped_reference, destination)
                 shutil.copy2(prediction, destination / "prediction.nii.gz")
                 shutil.copy2(prediction.with_name("prediction.json"), destination / "prediction.json")
                 metrics: dict[str, object] | None = None
@@ -150,6 +172,6 @@ def create_fold2_app(
                     shutil.rmtree(destination)
                 raise HTTPException(400, str(exc)) from exc
         base = f"/results/{job_id}"
-        return {"metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
+        return {"device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
 
     return app
