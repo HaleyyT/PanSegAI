@@ -6,6 +6,8 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__, add_help=False)
 parser.add_argument('--environment', choices=['cpu', 'cuda'], default='cpu')
 args, remaining = parser.parse_known_args()
+if not remaining:
+    remaining = ['--interactive']
 root = Path(__file__).resolve().parent
 cli = root / ('.venv-' + args.environment) / 'bin/pansegai'
 if not cli.exists():
