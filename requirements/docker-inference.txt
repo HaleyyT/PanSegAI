@@ -1,0 +1,6 @@
+torch==2.10.0
+numpy==2.0.2
+nnunetv2==2.8.1
+fastapi==0.136.1
+uvicorn==0.46.0
+python-multipart==0.0.26

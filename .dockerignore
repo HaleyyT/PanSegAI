@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!README.md
+!requirements/
+!requirements/docker-inference.txt
+!src/
+!src/**
+!prototype/
+!prototype/**
+**/__pycache__/
+**/*.pyc
+**/*.pth
+**/*.nii
+**/*.nii.gz

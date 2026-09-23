@@ -1,0 +1,24 @@
+services:
+  pansegai:
+    image: pansegai-ct:demo-v1
+    build:
+      context: .
+      args:
+        VCS_REF: ${PANSEGAI_CODE_REVISION:-uncommitted}
+    init: true
+    ports:
+      - "127.0.0.1:8001:8000"
+    shm_size: "2gb"
+    volumes:
+      - type: bind
+        source: ${PANSEGAI_MODEL_DIR:?Set PANSEGAI_MODEL_DIR to the model folder}
+        target: /models
+        read_only: true
+      - type: volume
+        source: results
+        target: /outputs
+
+volumes:
+  results:
+    external: true
+    name: pansegai-ct-demo-results

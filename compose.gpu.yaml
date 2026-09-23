@@ -1,0 +1,3 @@
+services:
+  pansegai:
+    gpus: all
