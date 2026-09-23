@@ -1935,3 +1935,18 @@ input[type=range] {
     min-height:296px
   }
 }
+
+/* Hide unavailable live controls even when a component specifies display. */
+[hidden] { display: none !important; }
+
+/* Keep live inference actions inside narrow input cards. */
+.setup-actions {
+  flex-wrap: wrap;
+}
+.setup-actions .preflight {
+  flex: 1 0 100%;
+}
+.setup-actions .button {
+  min-width: 0;
+  max-width: 100%;
+}

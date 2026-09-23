@@ -22,6 +22,7 @@ function showToast(message) {
 // ---------------------------------------------------------------------------
 
 function setView(view) {
+  if (document.body.dataset.deployment === 'true' && view !== 'segmentation') return;
   $$('.screen').forEach((screen) => {
     screen.classList.toggle('active', screen.dataset.screen === view);
   });
@@ -75,6 +76,7 @@ function showVolumeSlice(index) {
   picture.onload = () => {
     if (request !== sliceRequest) return;
     $('#viewerBase').src = picture.src;
+    $('#viewerBase').alt = 'Axial CT slice with saved PanSegAI prediction';
     $('#viewerBase').hidden = false;
     $('#viewerOverlay').hidden = true;
     $('#viewerSubtitle').textContent =
@@ -229,6 +231,42 @@ function configureDeployment(data) {
   inferenceEndpoint = data.inference_endpoint || '/api/demo';
   if (!data.deployment) return;
   const model = data.deployment;
+  document.body.dataset.deployment = 'true';
+  setView('segmentation');
+  $$('[data-view]').forEach(button => { button.hidden = button.dataset.view !== 'segmentation'; });
+  $('#openCasesButton').hidden = true;
+  $('#searchButton').hidden = true;
+  const predictionDownload = $('#exportButton');
+  predictionDownload.className = 'button';
+  predictionDownload.textContent = 'Download prediction mask';
+  predictionDownload.setAttribute('aria-label', 'Download prediction mask');
+  predictionDownload.title = 'Download prediction mask';
+  $('.setup-actions').appendChild(predictionDownload);
+  $('.setup-actions').appendChild($('#provenanceExport'));
+  $('#provenanceExport').textContent = 'Download provenance';
+  setText('setup-title', 'Run CT inference');
+  $('#inferenceSetup .card-head p').textContent = 'Upload a CT scan; a binary parenchyma reference is optional.';
+  setText('run', 'Run segmentation');
+  $('.notice-meta').textContent = 'EXPLORATORY · DEVELOPMENT_ONLY';
+  $('#case').closest('.field').querySelector('.field-help').textContent =
+    'Recognised MSD filenames are checked against the selected validation fold.';
+
+  $('label[for="image"]').textContent = 'CT image';
+  $('label[for="reference"]').textContent = 'Binary reference (optional)';
+  $('.page-description').textContent = 'Inspect the saved CT prediction and its recorded provenance.';
+  $('#viewerLegend').textContent = 'Red: PanSegAI prediction (45% opacity). Reference overlay is not displayed.';
+  setText('overlayState', '45% opacity');
+  $$('.legend-swatch.prediction').forEach(el => { el.style.background = 'rgb(255, 65, 65)'; });
+  $('.profile-legend').hidden = true;
+  $('.range-markers span:nth-child(2)').textContent = 'Axial slices';
+  $$('[data-screen="segmentation"] .insight').forEach(el => { el.hidden = true; });
+  $$('.context-pill').forEach(el => { el.hidden = !el.querySelector('#topModel'); });
+  $$('.metric-context').forEach(el => { Array.from(el.childNodes).filter(node => node.nodeType === 3).forEach(node => { node.textContent = ''; }); });
+  // The other research screens contain sample cohort data, not this job's results.
+  $$('.viewer-tool').forEach(button => {
+    if (['window', 'measure'].includes(button.dataset.viewerAction)) button.disabled = true;
+  });
+  clearResultFields();
   $('#model').replaceChildren(new Option(model.display_name, model.model_id));
   $('#model').disabled = true;
   $('#model').closest('.field').querySelector('.field-help').textContent =
@@ -277,6 +315,7 @@ async function preflight() {
         `Ready. Run ${data.run_id || 'configured'} with ${data.target_version || 'locked target'}.`,
       );
       run.disabled = false;
+      await restoreSavedResult();
     } else {
       setHealth(
         'bad',
@@ -285,7 +324,7 @@ async function preflight() {
       );
     }
   } catch (error) {
-    setHealth('bad', 'Backend unavailable. Start the PanSegAI local server to run inference.');
+    setHealth('bad', error.message || 'Backend unavailable.');
   }
 }
 
@@ -319,7 +358,40 @@ function formatNumber(value, digits = 3) {
   return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : 'Not evaluated';
 }
 
+
+const resultFieldIds = [
+  'dice', 'iou', 'hd95', 'nsd', 'referenceVolume', 'predictionVolume',
+  'volumeError', 'components', 'voxels', 'errorVolume', 'largestFp', 'largestFn',
+  'metadataCase', 'metadataDataset', 'metadataSpacing', 'metadataOrientation',
+  'metadataSplit', 'modelCheckpoint', 'modelArchitecture', 'modelTarget',
+  'modelDevice', 'runtime', 'sliceValue', 'sliceTotal',
+];
+function clearResultFields() {
+  resultFieldIds.forEach(id => setText(id, 'Not evaluated'));
+  setText('segmentation-title', 'No completed scan');
+  setText('resultBadge', 'Awaiting inference');
+  setText('metricState', 'Not evaluated');
+  setText('percentile', 'No reference metrics available.');
+  $('.range-markers span:last-child').textContent = '—';
+}
+
+async function restoreSavedResult() {
+  const job = new URLSearchParams(window.location.search).get('job');
+  if (!job) return;
+  if (!/^[0-9a-f]{32}$/.test(job)) throw new Error('Invalid saved job ID.');
+  const response = await fetch(`/api/jobs/${job}`);
+  if (!response.ok) throw new Error('Saved result is unavailable. No inference was started.');
+  showServerResult(await response.json());
+}
+
 function showServerResult(data) {
+  ++sliceRequest;
+  clearTimeout(sliceTimer);
+  activeVolume = null;
+  sliceSlider.disabled = true;
+  $('#viewerBase').hidden = true;
+  $('#viewerOverlay').hidden = true;
+  clearResultFields();
   latestResult = data;
   const metrics = data.metrics || {};
   if (data.viewer) {
@@ -329,6 +401,8 @@ function showServerResult(data) {
     sliceSlider.step = 1;
     sliceSlider.value = activeVolume.initial_slice;
     sliceSlider.disabled = false;
+    setText('sliceTotal', activeVolume.slice_count);
+    $('.range-markers span:last-child').textContent = activeVolume.slice_count;
     setSlice(activeVolume.initial_slice);
   }
 
@@ -353,13 +427,38 @@ function showServerResult(data) {
       ? 'Not evaluated'
       : `${formatNumber(metrics.prediction_foreground_volume_ml, 3)} mL`,
   );
-  setText('volumeError', 'Calculated in evidence pack');
+  setText('volumeError', 'Not evaluated');
   setText('metadataCase', metrics.case_id || $('#case').value);
-  setText('percentile', 'Server result');
+  setText('percentile', metrics.reference_available === false ? 'No reference supplied; overlap metrics are not evaluated.' : 'Measured values only; unavailable metrics are not evaluated.');
+  setText('segmentation-title', metrics.case_id || 'Uploaded scan');
+  setText('resultBadge', 'Completed result');
+  setText('voxels', metrics.prediction_foreground_voxels == null ? 'Not evaluated' : Number(metrics.prediction_foreground_voxels).toLocaleString());
+  const provenance = data.provenance || {};
+  const input = provenance.input || {};
+  const backend = provenance.backend || {};
+  const spacing = input.voxel_spacing;
+  if (spacing?.values) setText('metadataSpacing', `${spacing.values.map(v => Number(v).toFixed(4)).join(' × ')} ${spacing.spatial_unit || 'unknown units'}`);
+  if (input.orientation) setText('metadataOrientation', input.orientation.join(''));
+  setText('metadataDataset', 'Not independently verified');
+  setText('metadataSplit', metrics.prediction_fold != null && /^pancreas_[0-9]{3}$/.test(metrics.case_id || '') ? `Fold ${metrics.prediction_fold} validation (filename check)` : 'Not verified');
+  setText('modelCheckpoint', backend.checkpoint_name || 'Not recorded');
+  setText('modelArchitecture', backend.trainer || backend.name || 'Not recorded');
+  setText('modelTarget', backend.target || 'Not recorded');
+  setText('modelDevice', backend.requested_device || 'Not recorded');
+  if (backend.model_id) setText('selectedLane', backend.model_id);
+  if (backend.model_id) setText('topModel', backend.model_id);
+  const seconds = provenance.runtime_seconds?.inference;
+  setText('runtime', seconds == null ? 'Not recorded' : `${Number(seconds).toFixed(1)} s (inference)`);
+  if (data.provenance && data.job_id) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('job', data.job_id);
+    window.history.replaceState(null, '', url);
+  }
   setHealth('ready', 'Inference and evidence generation completed.');
 
   if (data.overlays && data.overlays.axial) {
     $('#viewerBase').src = `${data.overlays.axial}?v=${Date.now()}`;
+    $('#viewerBase').hidden = false;
     $('#viewerBase').alt = `Axial evidence overlay for ${metrics.case_id || 'development case'}`;
     $('#viewerOverlay').hidden = true;
     $('#viewerSubtitle').textContent =
@@ -378,6 +477,10 @@ $('#form').addEventListener('submit', async (event) => {
   loadingPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   try {
+    clearResultFields();
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('job');
+    window.history.replaceState(null, '', cleanUrl);
     latestResult = null;
     activeVolume = null;
     ++sliceRequest;
@@ -416,6 +519,7 @@ $('#form').addEventListener('submit', async (event) => {
 
 $$('#caseTable tbody tr').forEach((row) => {
   row.addEventListener('click', () => {
+    if (document.body.dataset.deployment === 'true') return;
     const caseId = row.dataset.case;
     $('#case').value = caseId;
     setText('metadataCase', caseId);
@@ -450,7 +554,7 @@ $('#searchButton').addEventListener('click', () => {
 });
 
 $('#helpButton').addEventListener('click', () => {
-  showToast('Use the slice profile to jump to disagreement review slices. Metrics remain tied to the current protocol.');
+  showToast('Choose a CT image to run inference, or inspect a saved result using the slice slider and download controls.');
 });
 
 $('#exportButton').addEventListener('click', () => {

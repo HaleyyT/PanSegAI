@@ -134,3 +134,55 @@ def test_volume_viewer_returns_distinct_slices_and_checks_bounds(upload_client):
     assert client.get(f"{prefix}/-1").status_code == 400
     assert client.get(f"{prefix}/4").status_code == 400
     assert client.get("/api/volume/not-a-job/0").status_code == 404
+
+
+def test_saved_job_reopens_without_inference_or_current_model(upload_client):
+    client, image, _, calls = upload_client
+    result = client.post('/api/infer', files={'image': ('pancreas_028.nii.gz', image)},
+                         data={'device': 'cpu'}).json()
+    client.app.state.deployment = None
+    restored = client.get('/api/jobs/' + result['job_id'])
+    assert restored.status_code == 200
+    assert restored.json() == result
+    assert calls == ['cpu']
+    assert restored.json()['metrics']['prediction_foreground_voxels'] == 8
+    assert restored.json()['provenance']['runtime_seconds']['inference'] >= 0
+
+
+def test_legacy_job_restores_from_artifacts_without_mutation(upload_client):
+    client, image, _, calls = upload_client
+    result = client.post('/api/infer', files={'image': ('scan.nii.gz', image)}).json()
+    root = client.app.state.output_root / result['job_id']
+    legacy = {'case_id': 'uploaded_scan', 'dice': None, 'reference_available': False}
+    (root / 'metrics.json').write_text(json.dumps(legacy))
+    before = {p.name: p.read_bytes() for p in root.iterdir()}
+    restored = client.get('/api/jobs/' + result['job_id'])
+    assert restored.status_code == 200
+    assert restored.json()['metrics']['prediction_foreground_voxels'] == 8
+    assert restored.json()['viewer']['slice_count'] == 4
+    assert before == {p.name: p.read_bytes() for p in root.iterdir()}
+    assert len(calls) == 1
+
+
+def test_saved_job_requires_complete_artifacts_and_valid_id(upload_client):
+    client, image, _, calls = upload_client
+    assert client.get('/api/jobs/not-a-job').status_code == 404
+    assert client.get('/api/jobs/' + 'a' * 32).status_code == 404
+    result = client.post('/api/infer', files={'image': ('scan.nii.gz', image)}).json()
+    (client.app.state.output_root / result['job_id'] / 'prediction.json').unlink()
+    assert client.get('/api/jobs/' + result['job_id']).status_code == 404
+    assert len(calls) == 1
+
+
+def test_physical_volume_respects_units(upload_client):
+    client, image, _, _ = upload_client
+    result = client.post('/api/infer', files={'image': ('scan.nii.gz', image)}).json()
+    root = client.app.state.output_root / result['job_id']
+    # Unknown units must not silently become millilitres.
+    assert result['metrics']['prediction_foreground_volume_ml'] is None
+    mask = nib.load(root / 'prediction.nii.gz')
+    updated = nib.Nifti1Image(np.asarray(mask.dataobj), mask.affine, mask.header.copy())
+    updated.header.set_xyzt_units('mm')
+    nib.save(updated, root / 'prediction.nii.gz')
+    restored = client.get('/api/jobs/' + result['job_id']).json()
+    assert restored['metrics']['prediction_foreground_volume_ml'] == pytest.approx(0.0128)

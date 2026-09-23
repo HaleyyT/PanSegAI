@@ -19,10 +19,56 @@ from pansegai.inference.runner import run_inference
 from pansegai.web.volume_viewer import prepare_viewer
 
 
+def completed_result(output, job_id):
+    """Reconstruct a completed result from its own artifacts, never current config."""
+    metrics = json.loads((output / "metrics.json").read_text())
+    provenance = json.loads((output / "prediction.json").read_text())
+    ct = nib.load(output / "input.nii.gz")
+    mask = nib.load(output / "prediction.nii.gz")
+    prediction = np.asarray(mask.dataobj) > 0
+    count = int(prediction.sum())
+    metrics["prediction_foreground_voxels"] = count
+    # Physical volume is meaningful only when spatial units are known.
+    scale = {"mm": 1.0, "meter": 1000.0, "micron": 0.001}.get(
+        mask.header.get_xyzt_units()[0]
+    )
+    metrics["prediction_foreground_volume_ml"] = (
+        count * abs(float(np.linalg.det(mask.affine[:3, :3]))) * scale ** 3 / 1000
+        if scale is not None else None
+    )
+    canonical = nib.as_closest_canonical(ct)
+    slices = int(canonical.shape[2])
+    base = f"/api/results/{job_id}"
+    return {
+        "job_id": job_id,
+        "viewer": {"slice_count": slices, "initial_slice": slices // 2,
+                   "url_prefix": f"/api/volume/{job_id}"},
+        "metrics": metrics,
+        "provenance": provenance,
+        "prediction_url": f"{base}/prediction.nii.gz",
+        "provenance_url": f"{base}/prediction.json",
+        "metrics_url": f"{base}/metrics.json",
+    }
+
+
 def register_deployment_routes(app):
     from pansegai.web.app import _copy_upload, _safe_upload_name
 
     busy = Lock()
+
+    @app.get("/api/jobs/{job_id}")
+    def saved_result(job_id: str):
+        if not re.fullmatch(r"[0-9a-f]{32}", job_id):
+            raise HTTPException(404, "Unknown job.")
+        output = app.state.output_root / job_id
+        if not all((output / name).is_file() for name in (
+            "input.nii.gz", "prediction.nii.gz", "prediction.json", "metrics.json"
+        )):
+            raise HTTPException(404, "Completed result is unavailable.")
+        try:
+            return completed_result(output, job_id)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(500, "Saved result could not be read.") from exc
 
     @app.post("/api/infer")
     def infer(
@@ -104,20 +150,16 @@ def register_deployment_routes(app):
                     metrics["dice"] = 2 * intersection / total
                     metrics["iou"] = intersection / union
 
-                viewer = prepare_viewer(ct, output)
-                (output / "metrics.json").write_text(
-                    json.dumps(metrics, indent=2) + "\n"
-                )
+                prepare_viewer(ct, output)
+            (output / "metrics.json").write_text(
+                json.dumps(metrics, indent=2) + "\n"
+            )
+            result = completed_result(output, job_id)
+            (output / "metrics.json").write_text(
+                json.dumps(result["metrics"], indent=2) + "\n"
+            )
 
-            base = f"/api/results/{job_id}"
-            return {
-                "job_id": job_id,
-                "viewer": {**viewer, "url_prefix": f"/api/volume/{job_id}"},
-                "metrics": metrics,
-                "prediction_url": f"{base}/prediction.nii.gz",
-                "provenance_url": f"{base}/prediction.json",
-                "metrics_url": f"{base}/metrics.json",
-            }
+            return result
         except (ValueError, OSError, RuntimeError) as exc:
             if output.exists():
                 shutil.rmtree(output)
