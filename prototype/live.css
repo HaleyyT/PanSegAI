@@ -1965,3 +1965,38 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .viewer-column > *, .lower-grid > * { min-width: 0; }
 @media (max-width: 1100px) { .workbench-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .lower-grid, .form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Theme affects application surfaces, never CT pixels or overlay colours. */
+:root { color-scheme:light; }
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --surface:#101722; --surface-raised:#172231; --surface-soft:#202e40;
+  --text-primary:#edf3fa; --text-secondary:#b8c5d5; --text-muted:#97a9bf;
+  --border:#35445a; --border-soft:#29394e;
+  --shadow:0 1px 2px #0003,0 12px 30px #0002;
+}
+[data-theme="dark"] .topbar { background:rgba(16,23,34,.96); }
+[data-theme="dark"] .context-pill { background:var(--surface-raised); }
+[data-theme="dark"] .context-pill.locked,
+[data-theme="dark"] .context-pill.locked strong,
+[data-theme="dark"] .sample-badge,
+[data-theme="dark"] .notice-card h3,
+[data-theme="dark"] .notice-card p,
+[data-theme="dark"] .notice-meta span { color:#e4c993; }
+[data-theme="dark"] .field input,
+[data-theme="dark"] .field select,
+[data-theme="dark"] .file-control,
+[data-theme="dark"] .button:hover,
+[data-theme="dark"] .icon-button:hover,
+[data-theme="dark"] .saved-controls select,
+[data-theme="dark"] .saved-controls button { background:var(--surface-soft); color:var(--text-primary); }
+[data-theme="dark"] .notice-card { background:rgba(184,154,101,.08); }
+[data-theme="dark"] .notice-meta span { background:var(--surface-raised); }
+[data-theme="dark"] .metric-item.primary dd { color:var(--text-primary); }
+[data-theme="dark"] .button.primary { background:#244a59; border-color:#46808a; }
+[data-theme="dark"] .button.primary:hover { background:#306071; }
+.tradeoff-note { margin-top:10px; padding:10px; border:1px solid var(--border); border-radius:8px; color:var(--text-secondary); background:var(--surface-soft); font-size:12px; }
+.tradeoff-note summary { cursor:pointer; color:var(--text-primary); }
+.tradeoff-note p { margin-top:8px; line-height:1.6; }
+.inference-options { grid-column:1 / -1; }
+#themeToggle { min-width:94px; }
