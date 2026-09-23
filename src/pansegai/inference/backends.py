@@ -39,7 +39,9 @@ def choose_device(requested: str, *, allow_mps: bool) -> str:
     mps_available = bool(allow_mps and mps_backend and mps_backend.is_available())
     if requested == "cuda":
         if not cuda_available:
-            raise RuntimeError("CUDA was requested, but PyTorch cannot access a CUDA device.")
+            raise RuntimeError("CUDA was requested, but PyTorch cannot access a CUDA device. "
+                "Choose --device cpu, or install CUDA-enabled PyTorch and a compatible NVIDIA driver. "
+                "See the client CLI installation guide; the same PanSegAI package supports both devices.")
         return "cuda"
     if requested == "mps":
         if not allow_mps:

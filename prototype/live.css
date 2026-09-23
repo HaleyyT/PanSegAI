@@ -1214,3 +1214,30 @@ select,input:not([type=file]):not([type=range]):not([type=checkbox]) {
 }
 
 .hero-aura { mask-image:radial-gradient(ellipse at center,#000 20%,transparent 73%); }
+
+/* Light surfaces use ink colours at full opacity, including scroll headings. */
+:root[data-theme="light"] {
+  --text:#13233b; --muted:#425574; --line:#7e8da5;
+  --accent:#005f69; --accent-ink:#ffffff; --violet:#61369c;
+}
+:root[data-theme="light"][data-palette="aurora"] { --accent:#3b5700; --violet:#743499; }
+:root[data-theme="light"][data-palette="solar"] { --accent:#982f1c; --violet:#775000; }
+:root[data-theme="light"] [data-scroll-focus] { opacity:1; filter:none; }
+:root[data-theme="light"] .palette-picker button { color:var(--text); background:#ffffff; }
+:root[data-theme="light"] .upload-zone { border-color:var(--accent); }
+:root[data-theme="light"] .eyebrow { color:var(--muted); }
+:root[data-theme="light"] .hero-aura { opacity:.5; }
+#running-title {
+  font-size:clamp(36px,5vw,64px);
+  line-height:1.13;
+  background:linear-gradient(100deg,var(--accent) 15%,var(--violet) 48%,var(--accent) 80%);
+  background-size:220% 100%;
+  background-clip:text; -webkit-background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 14px color-mix(in srgb,var(--glow) 65%,transparent));
+  animation:model-look 3.8s ease-in-out infinite alternate;
+}
+@keyframes model-look {
+  from { background-position:0% 50%; transform:translateX(-6px) scale(.985); filter:drop-shadow(0 0 9px color-mix(in srgb,var(--glow) 40%,transparent)); }
+  to { background-position:100% 50%; transform:translateX(6px) scale(1.015); filter:drop-shadow(0 0 25px color-mix(in srgb,var(--violet) 80%,transparent)); }
+}
+:root[data-theme="light"] #running-title { text-shadow:none; }
