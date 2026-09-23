@@ -1,9 +1,15 @@
-"""Inference backend contract and pretrained TotalSegmentator adapter."""
+"""Inference backend contract and pretrained inference adapters."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from importlib.metadata import version
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Protocol
@@ -15,19 +21,54 @@ import numpy as np
 NiftiImage = nib.Nifti1Image | nib.Nifti2Image
 
 
+def choose_device(requested: str, *, allow_mps: bool) -> str:
+    """Resolve CUDA, Apple Metal/MPS, or CPU for a single-case demo."""
+    if requested not in {"auto", "cpu", "cuda", "mps"}:
+        raise ValueError("Device must be 'auto', 'cpu', 'cuda' or 'mps'.")
+    if requested == "cpu":
+        return "cpu"
+    try:
+        import torch
+    except ImportError as exc:
+        raise RuntimeError("Device selection requires PyTorch. Install the selected inference extra.") from exc
+
+    cuda_available = torch.cuda.is_available()
+    mps_backend = getattr(torch.backends, "mps", None)
+    mps_available = bool(allow_mps and mps_backend and mps_backend.is_available())
+    if requested == "cuda":
+        if not cuda_available:
+            raise RuntimeError("CUDA was requested, but PyTorch cannot access a CUDA device.")
+        return "cuda"
+    if requested == "mps":
+        if not allow_mps:
+            raise ValueError("This backend does not support MPS; use 'cpu' or 'cuda'.")
+        if not mps_available:
+            raise RuntimeError(
+                "MPS was requested, but PyTorch cannot access Apple Metal on this machine. "
+                "Use a native Apple-Silicon PyTorch environment, or choose --device cpu."
+            )
+        return "mps"
+    if cuda_available:
+        return "cuda"
+    if mps_available:
+        return "mps"
+    return "cpu"
+
+
 @dataclass(frozen=True)
 class BackendResult:
     """A predicted mask and backend information for provenance."""
 
     mask: NiftiImage
     provenance: dict[str, object]
+    allowed_labels: frozenset[int] = frozenset({0, 1})
 
 
 class InferenceBackend(Protocol):
     """Interface that future trained-checkpoint adapters can implement."""
 
     def predict(self, image: NiftiImage, *, device: str) -> BackendResult:
-        """Predict a binary pancreas mask on the input image's grid."""
+        """Predict a contract-defined label map on the input image's grid."""
         ...
 
 
@@ -39,7 +80,7 @@ class TotalSegmentatorBackend:
 
     def predict(self, image: NiftiImage, *, device: str) -> BackendResult:
         if device not in {"cpu", "cuda"}:
-            raise ValueError("Device must be 'cpu' or 'cuda'.")
+            raise ValueError("TotalSegmentator supports only 'cpu' or 'cuda'; use nnU-Net for 'mps'.")
 
         # Load optional dependencies only when prediction is requested.
         try:
@@ -78,3 +119,200 @@ class TotalSegmentatorBackend:
             mask = saved_mask.__class__(np.asanyarray(saved_mask.dataobj).copy(), saved_mask.affine.copy(), saved_mask.header.copy(),)
 
         return BackendResult(mask=mask, provenance={"name": "totalsegmentator", "package_version": backend_version, "model": "TotalSegmentator/total", "weights_source": "upstream_pretrained", "requested_device": device, "torch_version": str(torch.__version__), "settings": settings,},)
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class NNUNetV2Backend:
+    """Run one verified nnU-Net v2 checkpoint exported by the frozen workflow.
+
+    The bundle is deliberately self-describing: its fold contract fixes the
+    target mapping, dataset ID, trainer, configuration and checkpoint digest.
+    This is a demonstration adapter, not a clinical deployment interface.
+    """
+
+    bundle_root: Path
+    checkpoint: str = "checkpoint_final.pth"
+    demo_case_id: str | None = None
+    preprocessing_workers: int = 1
+    export_workers: int = 1
+    disable_tta: bool = False
+
+    def _load_contract(self) -> tuple[dict[str, object], Path, Path]:
+        root = self.bundle_root.expanduser().resolve()
+        contract_path = root / "fold_2_run_contract.json"
+        if not contract_path.is_file():
+            raise ValueError(
+                "nnU-Net model bundle must contain fold_2_run_contract.json: "
+                f"{contract_path}"
+            )
+
+        try:
+            contract = json.loads(contract_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid nnU-Net run contract: {contract_path}: {exc}") from exc
+
+        required = {
+            "status", "run_scope", "fold", "target_mapping", "dataset_id",
+            "trainer", "configuration", "plans_identifier", "checkpoint_relative_path",
+            "checkpoint_final_sha256", "validation_relative_path", "validation_prediction_count",
+        }
+        missing = sorted(required.difference(contract))
+        if missing:
+            raise ValueError(f"nnU-Net run contract is missing fields: {', '.join(missing)}.")
+        if contract["status"] != "PASS" or contract["run_scope"] != "FROZEN_DEVELOPMENT_OOF_FOLD":
+            raise ValueError("The nnU-Net bundle is not a passed frozen-development fold run.")
+        if contract["fold"] != 2:
+            raise ValueError("This demo adapter accepts the supplied fold-2 model bundle only.")
+
+        final_checkpoint = root / str(contract["checkpoint_relative_path"])
+        if not final_checkpoint.is_file():
+            raise ValueError(f"Contract checkpoint is missing: {final_checkpoint}")
+        if _sha256_file(final_checkpoint) != contract["checkpoint_final_sha256"]:
+            raise ValueError("nnU-Net checkpoint SHA-256 does not match its frozen run contract.")
+
+        checkpoint_path = final_checkpoint.with_name(self.checkpoint)
+        if not checkpoint_path.is_file():
+            raise ValueError(f"Requested checkpoint is missing: {checkpoint_path}")
+        if self.checkpoint != "checkpoint_final.pth":
+            raise ValueError("Only checkpoint_final.pth is accepted for this reproducible demo.")
+
+        validation_dir = root / str(contract["validation_relative_path"])
+        predictions = sorted(validation_dir.glob("*.nii.gz"))
+        if len(predictions) != int(contract["validation_prediction_count"]):
+            raise ValueError("Validation prediction count does not match the frozen run contract.")
+        if self.demo_case_id is not None:
+            expected_prediction = validation_dir / f"{self.demo_case_id}.nii.gz"
+            if not expected_prediction.is_file():
+                raise ValueError(
+                    f"Demo case {self.demo_case_id!r} is not a fold-2 validation case in this model bundle."
+                )
+
+        mapping = contract["target_mapping"]
+        if not isinstance(mapping, dict) or not mapping:
+            raise ValueError("The nnU-Net target mapping must be a non-empty JSON object.")
+        labels = {int(value) for value in mapping.values()}
+        if 0 not in labels or any(label < 0 or label > 255 for label in labels):
+            raise ValueError("The nnU-Net target mapping must contain uint8 background label 0.")
+
+        return contract, root, checkpoint_path
+
+    def predict(self, image: NiftiImage, *, device: str) -> BackendResult:
+        if device not in {"cpu", "cuda", "mps"}:
+            raise ValueError("Device must be 'cpu', 'cuda' or 'mps'.")
+        if self.preprocessing_workers < 1 or self.export_workers < 1:
+            raise ValueError("nnU-Net worker counts must both be at least one.")
+        contract, root, checkpoint_path = self._load_contract()
+        # Console scripts installed by ``python -m pip`` live beside that
+        # interpreter. This fallback lets ``.venv/bin/pansegai`` work even
+        # when the virtual environment's bin directory is not on ``PATH``.
+        command = shutil.which("nnUNetv2_predict")
+        if command is None:
+            # Do not resolve the venv's ``python`` symlink: resolving it would
+            # point at the system interpreter and skip ``.venv/bin``.
+            candidate = Path(sys.executable).parent / "nnUNetv2_predict"
+            command = str(candidate) if candidate.is_file() else None
+        if command is None:
+            raise RuntimeError(
+                "nnUNetv2_predict is not available. Install nnunetv2==2.8.1 in the active Python "
+                "environment before running the live demonstration."
+            )
+
+        if device == "cuda":
+            try:
+                import torch
+            except ImportError as exc:
+                raise RuntimeError("CUDA nnU-Net inference requires a CUDA-enabled PyTorch installation.") from exc
+            if not torch.cuda.is_available():
+                raise RuntimeError("CUDA was requested, but PyTorch cannot access a CUDA device.")
+        elif device == "mps":
+            try:
+                import torch
+            except ImportError as exc:
+                raise RuntimeError("MPS nnU-Net inference requires a PyTorch installation with MPS support.") from exc
+            if not getattr(torch.backends, "mps", None) or not torch.backends.mps.is_available():
+                raise RuntimeError(
+                    "MPS was requested, but PyTorch cannot access Apple Metal on this machine. "
+                    "Use a native Apple-Silicon PyTorch environment, or run the CUDA Kaggle demo."
+                )
+
+        dataset_directory = checkpoint_path.parents[2]
+        model_directory = checkpoint_path.parent.parent
+        dataset_json = model_directory / "dataset.json"
+        plans_json = model_directory / "plans.json"
+        if not dataset_json.is_file() or not plans_json.is_file():
+            raise ValueError("The nnU-Net model directory must include dataset.json and plans.json.")
+
+        with TemporaryDirectory(prefix="pansegai-nnunet-") as directory:
+            work = Path(directory)
+            input_dir = work / "input"
+            output_dir = work / "output"
+            input_dir.mkdir()
+            output_dir.mkdir()
+            case_id = "pansegai_demo"
+            nib.save(image, input_dir / f"{case_id}_0000.nii.gz")
+
+            environment = os.environ.copy()
+            environment["nnUNet_results"] = str(root)
+            if device == "mps":
+                # Some 3D operations still lack MPS kernels. Keep the fallback
+                # explicit for a one-case Mac demo instead of crashing mid-run.
+                environment["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
+            args = [
+                command, "-i", str(input_dir), "-o", str(output_dir),
+                "-d", str(contract["dataset_id"]), "-c", str(contract["configuration"]),
+                "-f", str(contract["fold"]), "-tr", str(contract["trainer"]),
+                "-p", str(contract["plans_identifier"]), "-chk", checkpoint_path.name,
+                "-device", device,
+                "-npp", str(self.preprocessing_workers),
+                "-nps", str(self.export_workers),
+            ]
+            if self.disable_tta:
+                args.append("--disable_tta")
+            try:
+                subprocess.run(args, check=True, capture_output=True, text=True, env=environment)
+            except subprocess.CalledProcessError as exc:
+                detail = (exc.stderr or exc.stdout or "no diagnostic output").strip()
+                raise RuntimeError(f"nnU-Net prediction failed: {detail[-1500:]}") from exc
+
+            prediction_path = output_dir / f"{case_id}.nii.gz"
+            if not prediction_path.is_file():
+                raise RuntimeError("nnU-Net completed without producing the expected NIfTI prediction.")
+            saved_mask = nib.load(prediction_path)
+            mask = saved_mask.__class__(
+                np.asanyarray(saved_mask.dataobj).copy(), saved_mask.affine.copy(), saved_mask.header.copy()
+            )
+
+        labels = frozenset(int(value) for value in dict(contract["target_mapping"]).values())
+        return BackendResult(
+            mask=mask,
+            allowed_labels=labels,
+            provenance={
+                "name": "nnunetv2",
+                "model": "frozen_development_fold_2",
+                "bundle_root": str(root),
+                "run_contract": str(root / "fold_2_run_contract.json"),
+                "target_mapping_version": contract.get("target_mapping_version"),
+                "target_mapping": contract["target_mapping"],
+                "dataset_id": contract["dataset_id"],
+                "trainer": contract["trainer"],
+                "configuration": contract["configuration"],
+                "fold": contract["fold"],
+                "checkpoint": checkpoint_path.name,
+                "checkpoint_sha256": contract["checkpoint_final_sha256"],
+                "requested_device": device,
+                "preprocessing_workers": self.preprocessing_workers,
+                "export_workers": self.export_workers,
+                "mps_cpu_fallback_enabled": device == "mps",
+                "test_time_augmentation_enabled": not self.disable_tta,
+                "warning": "Development fold-2 demonstration checkpoint; not a locked-test or final model result.",
+                "demo_case_id": self.demo_case_id,
+            },
+        )
