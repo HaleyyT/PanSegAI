@@ -87,12 +87,12 @@ def test_uncompressed_upload_preserves_bytes_and_nifti_encoding(tmp_path):
     import nibabel as nib
     import numpy as np
     from fastapi import UploadFile
-    for suffix in ('.nii', '.nii.gz'):
-        source = tmp_path / ('original' + suffix)
+    for suffix in ('.nii', '.nii.gz', '.NII.GZ'):
+        source = tmp_path / ('original' + suffix.lower())
         nib.save(nib.Nifti1Image(np.ones((3, 4, 5), dtype=np.int16), np.eye(4)), source)
         original = source.read_bytes()
-        saved = web._save_upload(UploadFile(filename=source.name, file=BytesIO(original)), tmp_path/'upload.nii.gz')
-        assert saved.name == 'upload' + suffix
+        saved = web._save_upload(UploadFile(filename='original' + suffix, file=BytesIO(original)), tmp_path/'upload.nii.gz')
+        assert saved.name == 'upload' + suffix.lower()
         assert saved.read_bytes() == original
         assert nib.load(saved).shape == (3, 4, 5)
 
@@ -202,3 +202,53 @@ def test_old_reference_free_result_gets_prediction_measurements(client, monkeypa
     assert restored['metrics']['prediction_volume_ml'] == 1.0
     assert 'dice' not in restored['metrics']
     assert json.loads(path.read_text())['metrics'] is None  # Original record preserved.
+
+
+def test_cancel_matching_run_cleans_output_and_allows_restart(client, monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    api, _ = client
+    entered = Event()
+    controls = []
+    monkeypatch.setattr(web, 'choose_device', lambda *a, **kw: 'cpu')
+    def backend(*args, **kwargs):
+        controls.append(kwargs['cancellation'])
+        return SimpleNamespace(cancellation=kwargs['cancellation'])
+    monkeypatch.setattr(web, 'NNUNetV2Backend', backend)
+    original = web.run_inference
+    def wait_for_cancel(image, prediction, **kwargs):
+        entered.set()
+        assert kwargs['backend'].cancellation.event.wait(5)
+        kwargs['backend'].cancellation.check()
+    monkeypatch.setattr(web, 'run_inference', wait_for_cancel)
+    token = 'a' * 32
+    payload = {'data': {'case_id': 'pancreas_004', 'run_token': token}, 'files': {'image': ('ct.nii.gz', b'fixture')}}
+    with ThreadPoolExecutor() as pool:
+        future = pool.submit(api.post, '/api/infer', **payload)
+        assert entered.wait(5)
+        assert api.get(f'/api/infer/{token}/status').json()['active']
+        assert api.post('/api/infer/' + 'b'*32 + '/cancel').status_code == 409
+        assert not controls[0].event.is_set()
+        assert api.post(f'/api/infer/{token}/cancel').json()['status'] == 'cancelling'
+        assert future.result(timeout=5).status_code == 499
+    assert api.get('/api/results').json() == []
+    assert list((tmp_path/'results').iterdir()) == []
+    assert not api.get(f'/api/infer/{token}/status').json()['active']
+    monkeypatch.setattr(web, 'run_inference', original)
+    assert api.post('/api/infer', **payload).status_code == 200
+    assert api.post(f'/api/infer/{token}/cancel').status_code == 409
+
+
+def test_cancel_during_export_removes_partial_result(client, monkeypatch, tmp_path):
+    api, _ = client
+    controls = []
+    monkeypatch.setattr(web, 'choose_device', lambda *a, **kw: 'cpu')
+    monkeypatch.setattr(web, 'NNUNetV2Backend', lambda *a, **kw: controls.append(kw['cancellation']) or SimpleNamespace())
+    def partial_export(*args):
+        (args[-1] / 'partial.png').write_bytes(b'partial')
+        controls[0].event.set()
+        return {'count': 1}
+    monkeypatch.setattr(web, 'export_slice_stack', partial_export)
+    response = api.post('/api/infer', data={'case_id': 'pancreas_004'}, files={'image': ('ct.nii.gz', b'fixture')})
+    assert response.status_code == 499
+    assert list((tmp_path/'results').iterdir()) == []

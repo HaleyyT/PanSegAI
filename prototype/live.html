@@ -31,51 +31,46 @@
 <main class="studio-main">
 <form id="form" novalidate>
 <section data-panel="upload" id="inferenceSetup" class="upload-layout" aria-labelledby="upload-title">
-<div class="upload-copy">
-<p class="eyebrow">A NEW PERSPECTIVE</p>
-<h1 id="upload-title">Start with a scan.<br>
-<em>See beyond the slice.</em>
-</h1>
-<p class="intro">Whole-pancreas segmentation.<br>Clear settings. Evidence you can explore.</p>
+<div class="scan-hero">
+<div class="hero-aura" aria-hidden="true"></div>
+<p class="eyebrow">PANCREAS INTELLIGENCE / FOLD 02</p>
+<h1 id="upload-title" data-scroll-focus>Beyond the slice.<br><em>Into the unseen.</em></h1>
+<p class="intro">Your CT. A new perspective.<br>Explore whole-pancreas segmentation, one volume at a time.</p>
+<div class="palette-picker" role="group" aria-label="Studio colour palette">
+<button type="button" data-palette="ion" aria-pressed="true"><i></i>Ion / cyan</button>
+<button type="button" data-palette="aurora" aria-pressed="false"><i></i>Aurora / lime</button>
+<button type="button" data-palette="solar" aria-pressed="false"><i></i>Solar / coral</button>
+<button type="button" id="motionToggle" aria-pressed="true">Motion on</button>
+</div>
+<div class="hologram" aria-hidden="true">
+<svg viewBox="0 0 800 260" fill="none">
+<defs><linearGradient id="organGlow"><stop stop-color="var(--accent)"/><stop offset="1" stop-color="var(--violet)"/></linearGradient><pattern id="scanGrid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" stroke="currentColor" stroke-opacity=".16"/></pattern><clipPath id="organClip"><path d="M140 126C138 86 179 66 215 91C247 115 250 88 290 99C347 117 390 95 444 80C512 61 544 105 597 85C640 69 680 94 677 114C671 141 620 119 591 145C552 181 516 147 468 160C407 181 358 145 318 165C272 184 254 151 226 168C183 203 147 180 155 155Z"/></clipPath></defs>
+<ellipse cx="400" cy="133" rx="365" ry="105" stroke="currentColor" stroke-opacity=".15"/>
+<ellipse cx="400" cy="133" rx="307" ry="79" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 10"/>
+<path d="M50 133H750M400 20V243" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="4 8"/>
+<g clip-path="url(#organClip)"><path d="M0 0H800V260H0Z" fill="url(#organGlow)" fill-opacity=".09"/><path d="M0 0H800V260H0Z" fill="url(#scanGrid)"/><path d="M130 141C241 100 251 151 324 135S423 123 480 110S562 132 690 98M140 158C237 123 286 181 350 151S470 148 514 125S602 148 684 114M143 121C237 80 251 129 324 113S423 101 480 88S562 110 690 76" stroke="url(#organGlow)" stroke-width="1.2"/><rect class="scan-beam" x="0" y="20" width="50" height="230" fill="url(#organGlow)" fill-opacity=".25"/></g>
+<path d="M140 126C138 86 179 66 215 91C247 115 250 88 290 99C347 117 390 95 444 80C512 61 544 105 597 85C640 69 680 94 677 114C671 141 620 119 591 145C552 181 516 147 468 160C407 181 358 145 318 165C272 184 254 151 226 168C183 203 147 180 155 155Z" stroke="url(#organGlow)" stroke-width="2"/>
+<circle cx="215" cy="126" r="4" fill="var(--accent)"/><path d="M215 126L170 44H92M589 112L655 201H724" stroke="url(#organGlow)" stroke-opacity=".6"/>
+</svg>
+<span class="art-label">PANCREAS / ABSTRACT STUDY</span><span class="art-coordinate">VOLUME → INSIGHT</span>
+</div>
+<a class="scroll-cue" href="#scan-upload">Bring your scan into focus <span>↓</span></a>
+</div>
+<div class="upload-station" id="scan-upload">
+<div class="station-heading" data-scroll-focus><p class="eyebrow">01 / THE STARTING POINT</p><h2>A whole new<br><em>point of view.</em></h2><p>Choose a scan. We’ll take it from here.</p></div>
 <div class="upload-zone" id="imageControl">
 <div class="upload-symbol" aria-hidden="true">↥</div>
-<label for="image">
-<strong>Choose your CT scan</strong>
-<span id="imageName">Choose .nii or .nii.gz</span>
-</label>
-<input id="image" name="image" type="file" accept=".nii,.nii.gz" required aria-describedby="imageHelp">
-<p id="imageHelp">3D CT NIfTI, in Hounsfield units. DICOM, MRI and 4D inputs are not supported.</p>
+<label for="image"><strong>Open your CT volume</strong><span id="imageName">Choose .nii or .nii.gz</span></label>
+<input id="image" name="image" type="file" required aria-describedby="imageHelp">
+<p id="imageHelp">Choose .nii or .nii.gz. Other file types won’t be accepted. 3D CT in Hounsfield units only; DICOM, MRI and 4D scans are not supported.</p>
 </div>
 <div class="reference-zone" id="referenceControl">
-<label for="reference">Add a reference mask <span class="muted">optional</span>
-</label>
-<input id="reference" name="reference" type="file" accept=".nii,.nii.gz" aria-describedby="referenceHelp">
+<label for="reference">Add a reference mask <span class="muted">optional</span></label>
+<input id="reference" name="reference" type="file" aria-describedby="referenceHelp">
 <span id="referenceName" class="file-caption">No reference chosen</span>
-<p id="referenceHelp">Same scan and geometry. Labels 0 background, 1 pancreas, 2 tumour; or binary pancreas including tumour. Enables reference-based comparison metrics.</p>
+<p id="referenceHelp">Same scan and geometry. Labels 0/1/2 or binary whole pancreas. Without a reference, prediction measurements still appear; comparison scores show Not evaluated.</p>
 </div>
-<div class="upload-actions">
-<button type="button" id="nextConfigure" class="button primary" disabled>Configure your run <span>→</span>
-</button>
-<span id="uploadSelection" class="muted">Choose a CT to continue</span>
-</div>
-</div>
-<aside class="upload-aside">
-<div class="volume-art" aria-hidden="true">
-<div class="volume-plane p1">
-</div>
-<div class="volume-plane p2">
-</div>
-<div class="volume-plane p3">
-<span>CT</span>
-</div>
-<div class="volume-orbit">
-</div>
-<span class="volume-caption">VOLUME → PREDICTION → INSIGHT</span>
-</div>
-<div class="journey-copy">
-<h2>One volume.<br>A clearer view.</h2>
-<p>The scan stays at the centre. Compare prediction and reference, browse every axial slice, and inspect the evidence behind the result.</p>
-</div>
+<div class="upload-actions"><button type="button" id="nextConfigure" class="button primary" disabled>Configure your run <span>→</span></button><span id="uploadSelection" class="muted">Choose a CT to continue</span></div>
 <details class="saved-drawer">
 <summary>Continue with a saved result <span>↗</span>
 </summary>
@@ -86,7 +81,8 @@
 </select>
 <button id="restoreResult" type="button" class="button secondary" disabled>Open saved result</button>
 </details>
-</aside>
+</div>
+<div class="focus-story" data-scroll-focus><p class="eyebrow">FROM VOLUME TO UNDERSTANDING</p><h2>Look closer.<br><em>Stay curious.</em></h2><p>Browse every axial slice. Explore the predicted mask.<br>Compare with a reference when you have one.</p><span class="story-footnote">RESEARCH USE ONLY · NOT A CLINICAL SERVICE</span></div>
 </section>
 <section data-panel="configure" hidden class="configure-page" aria-labelledby="configure-title">
 <div class="step-heading">
@@ -184,6 +180,8 @@
 <p id="runningSummary" class="intro">
 </p>
 <p id="loadingStatus" class="elapsed">Waiting for server…</p>
+<button type="button" id="cancelRun" class="button secondary" disabled>Waiting for upload…</button>
+<p id="cancelStatus" role="status"></p>
 <p class="running-note">Keep this tab open. Progress by stage is unavailable, so no percentage is estimated. Closing this page does not cancel server work.</p>
 </div>
 </section>
@@ -311,7 +309,7 @@
 <span>Augmentation</span>
 <strong id="runTta">Not evaluated</strong>
 </div>
-<p id="percentile" class="result-note">No reference means metrics unavailable.</p>
+<p id="percentile" class="result-note">Prediction measurements remain available without a reference.</p>
 <div id="sliceInsight" hidden>
 </div>
 <a id="maskDownload" class="button primary" download="prediction.nii.gz" hidden>Download prediction <span>↓</span>

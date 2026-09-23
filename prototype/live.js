@@ -12,6 +12,8 @@ const API_BASE = window.location.port === '4173' ? 'http://127.0.0.1:8020' : '';
 let completedRun = null;
 let serverReady = false;
 let busy = false;
+let activeRunToken = null;
+let cancelRequested = false;
 
 const toast = $('#toast');
 let toastTimer;
@@ -231,6 +233,14 @@ function updateFileControl(input, nameSelector, controlSelector) {
     ? input.files[0].name
     : 'Choose .nii or .nii.gz';
 
+  if (input.files?.length && !/\.nii(\.gz)?$/i.test(name)) {
+    input.value = '';
+    $(nameSelector).textContent = 'Unsupported file — choose .nii or .nii.gz';
+    $(controlSelector).classList.remove('has-file');
+    updateFlowNavigation();
+    showToast('Choose a NIfTI file ending in .nii or .nii.gz.');
+    return;
+  }
   $(nameSelector).textContent = name;
   $(controlSelector).classList.toggle('has-file', Boolean(input.files && input.files.length));
   updateFlowNavigation();
@@ -457,6 +467,12 @@ $('#form').addEventListener('submit', async (event) => {
   if (!$('#image').files?.length) { goToStep('upload'); $('#image').reportValidity(); return; }
   if (!$('#case').checkValidity()) { goToStep('configure'); $('#case').reportValidity(); return; }
   const formData = new FormData(event.currentTarget);
+  activeRunToken = crypto.randomUUID();
+  formData.set('run_token', activeRunToken);
+  cancelRequested = false;
+  $('#cancelRun').disabled = true;
+  $('#cancelRun').textContent = 'Waiting for upload…';
+  setText('cancelStatus', 'Cancellation becomes available when the server receives the upload.');
   clearResult(); busy = true; run.disabled = true;
   for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode', 'tta']) $('#' + id).disabled = true;
   loadingPanel.hidden = false;
@@ -467,9 +483,29 @@ $('#form').addEventListener('submit', async (event) => {
   const started = Date.now();
   const reportWait = () => { loadingStatus.textContent = 'Waiting for server · ' + Math.floor((Date.now() - started) / 1000) + ' s elapsed. Stage progress is not available.'; };
   reportWait(); const timer = setInterval(reportWait, 1000);
+  let checkingStatus = false;
+  const cancellationPoll = setInterval(async () => {
+    if (checkingStatus || !activeRunToken) return;
+    checkingStatus = true;
+    const token = activeRunToken;
+    try {
+      const response = await fetch(API_BASE + '/api/infer/' + token + '/status');
+      const data = await response.json();
+      if (!busy || token !== activeRunToken || cancelRequested) return;
+      $('#cancelRun').disabled = !data.active;
+      if (data.active) { $('#cancelRun').textContent = 'Cancel inference'; setText('cancelStatus', 'Stop this run to change settings or choose another scan.'); }
+    } catch (_) { /* The original request remains authoritative. */ }
+    finally { checkingStatus = false; }
+  }, 1000);
   try {
     const response = await fetch(API_BASE + '/api/infer', {method: 'POST', body: formData});
     const data = await response.json();
+    if (response.status === 499) {
+      setText('resultBadge', 'CANCELLED · NO RESULT');
+      setHealth('ready', data.detail);
+      showToast('Inference stopped. Change settings or go back to choose a new scan.');
+      return;
+    }
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Inference failed.');
     showServerResult(data);
   } catch (error) {
@@ -477,7 +513,7 @@ $('#form').addEventListener('submit', async (event) => {
     setHealth('bad', (error.message || 'Inference failed.') + (error instanceof TypeError ? ' A lost connection does not cancel server work. Check server logs before retrying.' : ''));
     showToast(error.message || 'Inference failed.');
   } finally {
-    clearInterval(timer); busy = false; loadingPanel.hidden = true;
+    clearInterval(timer); clearInterval(cancellationPoll); activeRunToken = null; busy = false; loadingPanel.hidden = true;
     $('#image').disabled = false; $('#reference').disabled = false;
     $('#case').disabled = false; $('#uploadMode').disabled = false;
     $('#tta').disabled = !serverReady;
@@ -531,3 +567,66 @@ $('#themeToggle').addEventListener('click', () => {
 });
 
 updateFlowNavigation();
+
+// Cancellation never aborts only the browser request: wait for server cleanup.
+$('#cancelRun').addEventListener('click', async () => {
+  if (!busy || !activeRunToken || cancelRequested) return;
+  const token = activeRunToken;
+  cancelRequested = true;
+  $('#cancelRun').disabled = true;
+  $('#cancelRun').textContent = 'Stopping…';
+  setText('cancelStatus', 'Stopping model workers and removing incomplete output. Please wait.');
+  try {
+    const response = await fetch(API_BASE + '/api/infer/' + token + '/cancel', {method: 'POST'});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Cancellation could not be requested.');
+  } catch (error) {
+    if (activeRunToken !== token || !busy) return;
+    cancelRequested = false;
+    $('#cancelRun').disabled = false;
+    $('#cancelRun').textContent = 'Retry cancellation';
+    setText('cancelStatus', error.message + ' The run may still be active.');
+  }
+});
+
+// Colour studies affect the studio only; CT and segmentation colours stay fixed.
+function applyPalette(value) {
+  if (!['ion', 'aurora', 'solar'].includes(value)) value = 'ion';
+  document.documentElement.dataset.palette = value;
+  $$('[data-palette]').filter(el => el.tagName === 'BUTTON').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.palette === value)));
+}
+let savedPalette;
+try { savedPalette = localStorage.getItem('pansegai-palette'); } catch (_) {}
+applyPalette(savedPalette || 'ion');
+$$('button[data-palette]').forEach(button => button.addEventListener('click', () => {
+  applyPalette(button.dataset.palette);
+  try { localStorage.setItem('pansegai-palette', button.dataset.palette); } catch (_) {}
+}));
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let motionAllowed = true;
+try { motionAllowed = localStorage.getItem('pansegai-motion') !== 'off'; } catch (_) {}
+let scrollFrame = null;
+function updateScrollFocus() {
+  scrollFrame = null;
+  const moving = motionAllowed && !reducedMotion.matches;
+  document.documentElement.dataset.motion = moving ? 'on' : 'off';
+  $('#motionToggle').setAttribute('aria-pressed', String(moving));
+  $('#motionToggle').textContent = moving ? 'Motion on' : 'Motion off';
+  $$('[data-scroll-focus]').forEach(element => {
+    const rect = element.getBoundingClientRect();
+    const distance = Math.min(1, Math.abs(rect.top + rect.height / 2 - innerHeight * .46) / (innerHeight * .75));
+    element.style.setProperty('--focus-scale', moving ? String(1 - distance * .12) : '1');
+    element.style.setProperty('--focus-opacity', moving ? String(1 - distance * .38) : '1');
+    element.style.setProperty('--focus-blur', moving ? (distance * 1.3).toFixed(2) + 'px' : '0px');
+  });
+}
+function scheduleScrollFocus() { if (scrollFrame === null) scrollFrame = requestAnimationFrame(updateScrollFocus); }
+window.addEventListener('scroll', scheduleScrollFocus, {passive: true});
+window.addEventListener('resize', scheduleScrollFocus, {passive: true});
+reducedMotion.addEventListener('change', scheduleScrollFocus);
+$('#motionToggle').addEventListener('click', () => {
+  motionAllowed = !motionAllowed;
+  try { localStorage.setItem('pansegai-motion', motionAllowed ? 'on' : 'off'); } catch (_) {}
+  scheduleScrollFocus();
+});
+scheduleScrollFocus();
