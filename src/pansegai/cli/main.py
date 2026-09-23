@@ -61,6 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--preprocessing-workers", type=int, default=1)
     serve.add_argument("--export-workers", type=int, default=1)
     serve.add_argument("--disable-tta", action="store_true")
+    from pansegai.cli.demo import add_commands
+    add_commands(commands)
     return parser
 
 
@@ -165,6 +167,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
     parser = build_parser()
     arguments = parser.parse_args(argv)
+
+    if arguments.command in {"configure", "doctor", "demo", "inspect"}:
+        from pansegai.cli.demo import dispatch
+        return dispatch(arguments)
 
     if (arguments.command == "infer"):
         return _run_infer(arguments)

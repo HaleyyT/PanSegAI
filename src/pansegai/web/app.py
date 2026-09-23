@@ -91,7 +91,8 @@ def create_fold2_app(
     """Create a one-model browser app; model selection is explicit at launch."""
     outputs = output_root.expanduser().resolve()
     outputs.mkdir(parents=True, exist_ok=True)
-    prototype = Path(__file__).resolve().parents[3] / "prototype"
+    packaged = Path(__file__).resolve().parent / "static"
+    prototype = packaged if packaged.is_dir() else Path(__file__).resolve().parents[3] / "prototype"
     contract_path = model_root.expanduser().resolve() / "fold_2_run_contract.json"
     try:
         contract = json.loads(contract_path.read_text(encoding="utf-8"))
