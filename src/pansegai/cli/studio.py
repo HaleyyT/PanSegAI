@@ -42,9 +42,9 @@ def banner():
     grid.add_column(no_wrap=True)
     grid.add_column(ratio=1)
     grid.add_row(mascot, Text.assemble(('P A N S E G A I\n','bold #5de4df'),
-        ('TERMINAL STUDIO  /  0.3.0\n\n','muted'),
+        ('TERMINAL STUDIO  /  0.3.1\n\n','muted'),
         ('A little curiosity.\nA whole new perspective.','bold #eef2ff')))
-    return Panel(Group(grid, Text('\nWhole pancreas + tumour  ·  Fold 02  ·  Research use only',style='muted')),
+    return Panel(Group(grid, Text('\nWhole-pancreas segmentation  ·  Fold 02  ·  Research use only',style='muted')),
                  border_style='accent',style=BACKGROUND,padding=(1,2),title='[violet]✦  PIP / YOUR IMAGING COMPANION[/violet]',width=86)
 
 
@@ -61,7 +61,7 @@ class Terminal:
             self.console.print(banner())
             self.console.print('  ↑ ↓ choose   enter select   tab complete paths   ctrl+c cancel\n',style='muted')
         else:
-            self.line('PANSEGAI / TERMINAL STUDIO 0.3.0 | Whole pancreas including tumour | Fold 2')
+            self.line('PANSEGAI / TERMINAL STUDIO 0.3.1 | Whole-pancreas segmentation | Fold 2')
 
     @contextmanager
     def stage(self, number, label):

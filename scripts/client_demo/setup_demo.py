@@ -22,7 +22,7 @@ if args.runtime == 'cuda' and platform.system() != 'Linux':
     parser.error('CUDA profile requires a compatible Linux NVIDIA machine. Use cpu on macOS; native PyTorch may also expose MPS.')
 env = root / ('.venv-' + args.runtime)
 python = env / 'bin/python'
-wheel = root / 'packages/pansegai-0.3.0-py3-none-any.whl'
+wheel = root / 'packages/pansegai-0.3.1-py3-none-any.whl'
 if not wheel.is_file():
     parser.error('Extract the full demo kit before running setup; packages/wheel is missing.')
 def run(*command):

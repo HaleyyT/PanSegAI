@@ -38,7 +38,7 @@ shutil.copy2(repo/'docs/deployment/client_cli.md', root/'CLI_GUIDE.md')
 shutil.copy2(repo/'docs/deployment/clean_install_walkthrough.md', root/'CLEAN_INSTALL.md')
 (root/'pansegai.json').write_text(json.dumps({'schema_version':1,'model_bundle':'model','protocol_manifest':'manifest.csv'},indent=2)+'\n')
 revision = subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip()
-(root/'RELEASE.json').write_text(json.dumps({'package':'pansegai','version':'0.3.0','source_commit':revision,
+(root/'RELEASE.json').write_text(json.dumps({'package':'pansegai','version':'0.3.1','source_commit':revision,
     'source_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=repo,text=True).strip()),
     'target_mapping':{'0':0,'1':1,'2':1},'fold':2,'dependencies_downloaded_during_setup':True},indent=2)+'\n')
 files = sorted(x for x in root.rglob('*') if x.is_file())
