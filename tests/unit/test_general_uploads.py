@@ -56,7 +56,12 @@ def test_general_unknown_scan_without_reference(upload_api):
     assert r.status_code == 200, r.text
     data = r.json()
     assert data['case_id']=='arbitrary_case'
-    assert data['metrics'] is None
+    assert data['metrics']['predicted_foreground_voxels'] > 0
+    assert data['metrics']['prediction_volume_ml'] > 0
+    assert data['metrics']['predicted_component_count'] >= 1
+    assert 'dice' not in data['metrics']
+    assert 'hd95_mm' not in data['metrics']
+    assert data['reference_present'] is False
     assert data['upload_context']['training_exposure']=='UNKNOWN'
     assert data['slice_stack']['count']==6
     assert not data['slice_stack']['reference_present']

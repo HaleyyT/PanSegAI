@@ -102,3 +102,19 @@ def test_live_metrics_are_physical_and_do_not_invent_nsd_tolerance(tmp_path: Pat
     assert metrics["largest_false_positive_component_ml"] == pytest.approx(0.024)
     assert metrics["nsd"] is None
     assert metrics["nsd_status"] == "NOT_CONFIGURED_EVALUATION_V1_NO_PROSPECTIVE_TOLERANCE"
+
+
+@pytest.mark.parametrize('empty', [False, True])
+def test_prediction_measurements_need_no_reference(tmp_path, empty):
+    from pansegai.inference.demo import prediction_metrics
+    mask = np.zeros((6, 6, 6), dtype=np.uint8)
+    if not empty:
+        mask[1, 1, 1] = 1
+        mask[4, 4, 4] = 1
+    path = tmp_path / 'prediction.nii.gz'
+    nib.save(nib.Nifti1Image(mask, np.diag([2., 3., 4., 1.])), path)
+    result = prediction_metrics(path)
+    assert result['prediction_volume_ml'] == pytest.approx(0 if empty else 0.048)
+    assert result['predicted_foreground_voxels'] == (0 if empty else 2)
+    assert result['predicted_component_count'] == (0 if empty else 2)
+    assert not {'dice', 'precision', 'iou', 'hd95_mm', 'reference_volume_ml'}.intersection(result)
