@@ -1,6 +1,7 @@
 """Tests for static multi-slice research-demo rendering."""
 
 from pathlib import Path
+import json
 
 import nibabel as nib
 import numpy as np
@@ -56,6 +57,11 @@ def test_maps_raw_labels_and_renders_multiclass_views(tmp_path: Path) -> None:
     assert artifacts.axial_path.is_file()
     assert artifacts.coronal_path.is_file()
     assert artifacts.sagittal_path.is_file()
+    manifest = json.loads(artifacts.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["render_style"] == {
+        "prediction": "solid purple contour",
+        "reference": "dashed turquoise contour",
+    }
 
 
 def test_union_mapping_removes_tumour_as_a_separate_class(tmp_path: Path) -> None:

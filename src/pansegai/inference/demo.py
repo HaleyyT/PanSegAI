@@ -25,6 +25,13 @@ from pansegai.evaluation.generalisation import hd95_mm
 from pansegai.evaluation.geometry import validate_nifti_geometry
 from pansegai.evaluation.metrics import dice_score
 
+# Keep the rendered evidence report consistent with the browser research UI.
+# Prediction is solid purple; reference is dashed turquoise.  The line style is
+# deliberately retained as a second distinction for viewers with colour-vision
+# differences and for printed screenshots.
+PREDICTION_PALETTE = ("#8a72f8", "#ff3f93", "#ffb000", "#00d4c7")
+REFERENCE_COLOUR = "#19c6b3"
+
 
 @dataclass(frozen=True)
 class DemoViewArtifacts:
@@ -211,7 +218,13 @@ def _draw_slice(
         reference_slice = _take(reference, plane_axis, index)
         for label in _labels(reference):
             if np.any(reference_slice == label):
-                axis.contour(reference_slice == label, levels=[0.5], colors=["#e6ff54"], linestyles=["--"], linewidths=1.1)
+                axis.contour(
+                    reference_slice == label,
+                    levels=[0.5],
+                    colors=[REFERENCE_COLOUR],
+                    linestyles=["--"],
+                    linewidths=1.1,
+                )
     axis.set_title(f"slice {index}")
     axis.axis("off")
 
@@ -254,14 +267,16 @@ def render_demo_views(
     unknown = sorted(all_labels.difference(label_names))
     if unknown:
         raise ValueError(f"Label names are missing for prediction/reference labels: {unknown}")
-    palette = ["#00d4c7", "#ff3f93", "#ffb000", "#8e72ff"]
-    colours = {label: palette[index % len(palette)] for index, label in enumerate(sorted(all_labels))}
+    colours = {
+        label: PREDICTION_PALETTE[index % len(PREDICTION_PALETTE)]
+        for index, label in enumerate(sorted(all_labels))
+    }
     selected = _foreground_slices(reference_data, prediction_data)
     limits = _display_limits(image_data)
 
     legend = [Line2D([0], [0], color=colours[label], label=f"Prediction: {label_names[label]}") for label in sorted(all_labels)]
     if reference_data is not None:
-        legend.append(Line2D([0], [0], color="#e6ff54", linestyle="--", label="Reference"))
+        legend.append(Line2D([0], [0], color=REFERENCE_COLOUR, linestyle="--", label="Reference"))
 
     figure, axes = plt.subplots(1, 5, figsize=(19, 4.5))
     for panel, index in zip(axes, selected["axial"], strict=True):
@@ -296,6 +311,10 @@ def render_demo_views(
         "selected_slices": selected,
         "images": {name: path.name for name, path in paths.items()},
         "run_metadata": metadata,
+        "render_style": {
+            "prediction": "solid purple contour",
+            "reference": "dashed turquoise contour",
+        },
         "warning": "Research demonstration only. Not locked-test, external-validation or clinical evidence.",
     }
     manifest_path = destination / "demo_manifest.json"
@@ -307,7 +326,7 @@ def render_demo_views(
         "<style>body{font:16px system-ui;margin:32px auto;max-width:1200px;background:#101720;color:#ecf4f3}"
         "img{width:100%;margin:16px 0;border:1px solid #466}small{color:#b7c8c6}</style>"
         f"<h1>{escaped_title}</h1><p>{html.escape(target_name)}</p>"
-        "<small>Solid contours: prediction. Dashed white contour: reference, if provided. "
+        "<small>Solid purple contour: prediction. Dashed turquoise contour: reference, if provided. "
         "Research demonstration only; not clinical evidence.</small>"
         "<h2>Five axial views</h2><img src='overlay_axial.png'><h2>Coronal view</h2>"
         "<img src='overlay_coronal.png'><h2>Sagittal view</h2><img src='overlay_sagittal.png'>",
