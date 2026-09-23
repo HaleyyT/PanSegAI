@@ -114,3 +114,20 @@ def test_case_label_cannot_inject_paths_or_markup(upload_api):
     api,image,_,seen=upload_api
     assert post(api,image,case_id='../<script>').status_code==400
     assert not seen
+
+
+@pytest.mark.parametrize('fold,status', [('0','SEEN_BY_FOLD_2'),('2','HELD_OUT_BY_FOLD_2')])
+def test_exposure_requires_content_identity_not_case_label(tmp_path, fold, status):
+    from pansegai.inference.uploads import classify_upload
+    image=volume(tmp_path/'scan.nii')
+    manifest=tmp_path/'manifest.csv'
+    manifest.write_text('case_id,role,cv_fold,image_sha256\nknown_case,development,'+fold+','+sha256_file(image)+'\n')
+    contract={'frozen_manifest_sha256':sha256_file(manifest)}
+    result=classify_upload(image,case_id='renamed',original_filename='renamed.nii',protocol_manifest=manifest,contract=contract)
+    assert result['training_exposure']==status
+    changed=volume(tmp_path/'changed.nii',value=11)
+    result=classify_upload(changed,case_id='known_case',original_filename='known_case.nii',protocol_manifest=manifest,contract=contract)
+    assert result['training_exposure']=='UNKNOWN'
+    manifest.write_text(manifest.read_text()+'\n')
+    with pytest.raises(ValueError,match='manifest hash'):
+        classify_upload(image,case_id='renamed',original_filename='renamed.nii',protocol_manifest=manifest,contract=contract)
