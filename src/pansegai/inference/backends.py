@@ -17,6 +17,8 @@ from typing import Protocol
 import nibabel as nib
 import numpy as np
 
+from pansegai.inference.cancellation import RunCancellation
+
 
 NiftiImage = nib.Nifti1Image | nib.Nifti2Image
 
@@ -144,6 +146,7 @@ class NNUNetV2Backend:
     preprocessing_workers: int = 1
     export_workers: int = 1
     disable_tta: bool = False
+    cancellation: RunCancellation | None = None
 
     def _load_contract(self) -> tuple[dict[str, object], Path, Path]:
         root = self.bundle_root.expanduser().resolve()
@@ -277,7 +280,10 @@ class NNUNetV2Backend:
             if self.disable_tta:
                 args.append("--disable_tta")
             try:
-                subprocess.run(args, check=True, capture_output=True, text=True, env=environment)
+                if self.cancellation is None:
+                    subprocess.run(args, check=True, capture_output=True, text=True, env=environment)
+                else:
+                    self.cancellation.run(args, env=environment)
             except subprocess.CalledProcessError as exc:
                 detail = (exc.stderr or exc.stdout or "no diagnostic output").strip()
                 raise RuntimeError(f"nnU-Net prediction failed: {detail[-1500:]}") from exc

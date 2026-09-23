@@ -42,3 +42,10 @@ assert(node('#diceComparisonRow').hidden);
 const ids=[...fs.readFileSync('prototype/live.html','utf8').matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(new Set(ids).size,ids.length,'duplicate control IDs');
 console.log('PASS: guided-state guards, reference-free measurements, real result settings and unique controls');
+
+// macOS can grey out valid compound-extension files with an accept filter.
+const uploadHtml = fs.readFileSync('prototype/live.html', 'utf8');
+for (const id of ['image','reference']) {
+  const input = uploadHtml.match(new RegExp('<input id="' + id + '"[^>]*>'))[0];
+  assert(!/\baccept=/.test(input), 'Native picker must allow NIfTI selection on macOS');
+}
