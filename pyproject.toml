@@ -4,13 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pansegai"
-version = "0.2.0"
+version = "0.3.0"
 description = "Pancreas segmentation tooling for the COMP3888 PanSegAI project."
 readme = "README.md"
 requires-python = ">=3.11"
 
 authors = [{ name = "PanSegAI contributors" }]
 dependencies = [
+    "rich>=13,<16",
+    "questionary>=2,<3",
     "matplotlib>=3.8",
     "nibabel>=5.2",
     "numpy>=1.26",

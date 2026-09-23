@@ -168,7 +168,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = parser.parse_args(argv)
 
-    if arguments.command in {"configure", "doctor", "demo", "inspect"}:
+    if arguments.command in {"configure", "doctor", "demo", "studio", "inspect"}:
         from pansegai.cli.demo import dispatch
         return dispatch(arguments)
 
