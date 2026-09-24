@@ -49,6 +49,11 @@ Task07_Pancreas/
 *.nii.gz
 *.dcm
 *.dicom
+# Small bundled demo assets (real data, cropped/downsampled; the mask is
+# synthetic) — intentionally committed, unlike raw scans, so
+# prototype/cli-demo works with no files of your own.
+!prototype/assets/ct_scan.nii.gz
+!prototype/assets/pancreas_mask.nii.gz
 *.mha
 *.mhd
 *.nrrd

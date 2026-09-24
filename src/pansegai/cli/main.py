@@ -10,7 +10,9 @@ from typing import Sequence
 from pansegai.inference.backends import NnUNetBackend, TotalSegmentatorBackend
 from pansegai.inference.demo import run_demo
 from pansegai.inference.model_bundle import load_and_validate_model_bundle, resolve_oof_case, sha256_file
+from pansegai.cli import review
 from pansegai.inference.runner import run_inference
+from pansegai.visualization import slices
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -50,6 +52,17 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--output-root", type=Path, default=Path("demo_outputs"), help="Directory for completed evidence packs.")
     serve.add_argument("--host", default="127.0.0.1", help="Bind address. Keep localhost unless network access is required.")
     serve.add_argument("--port", type=int, default=8000, help="HTTP port.")
+
+    visualize = commands.add_parser("visualize", help="Save one slice of a scan, a mask, or both together.", description="Render a scan-only, mask-only or scan+mask overlay PNG for a single slice. Pass --interactive to keep choosing slices from the terminal.", formatter_class=argparse.ArgumentDefaultsHelpFormatter,)
+    visualize.add_argument("--image", type=Path, required=True, help="CT/MRI scan (.nii or .nii.gz).",)
+    visualize.add_argument("--mask", type=Path, help="Binary 0/1 mask on the same grid as --image (.nii or .nii.gz), e.g. from 'pansegai infer'.",)
+    visualize.add_argument("--axis", choices=list(slices.AXES), default="axial", help="Plane to slice through.",)
+    visualize.add_argument("--slice", type=int, help="Slice index. Defaults to the middle slice.",)
+    visualize.add_argument("--mode", choices=list(slices.MODES), help="What to render. Defaults to 'overlay' if --mask is given, else 'scan'.",)
+    visualize.add_argument("--output", type=Path, required=True, help="PNG path to save.",)
+    visualize.add_argument("--interactive", action="store_true", help="Keep prompting for a new slice, plane or mode until you quit.",)
+
+    commands.add_parser("review", help="Step-by-step guided walkthrough (uses the bundled sample result).", description="Interactive walkthrough: choose a scan, choose a plane and slice, save the generated mask (.nii.gz) to a folder, then optionally save mask-only or scan+mask overlay pictures there. Live segmentation isn't connected yet, so the mask and pictures come from the bundled sample files.",)
     return parser
 
 
@@ -148,6 +161,109 @@ def _run_server(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _render_and_save(scan_data: object, mask_data: object, axis: str, index: int, mode: str, output: Path,) -> None:
+    scan_plane = slices.extract_slice(scan_data, axis, index) if (scan_data is not None) else None
+    mask_plane = slices.extract_slice(mask_data, axis, index) if (mask_data is not None) else None
+    rgb = slices.render_slice(scan_plane, mask_plane, mode=mode)
+    slices.save_slice(rgb, output)
+
+
+def _run_interactive(scan_data: object, mask_data: object, axis: str, index: int, mode: str, output: Path,) -> int:
+    print("Interactive mode. Commands:")
+    print("  <number>                 jump to that slice")
+    print("  axial|coronal|sagittal   switch plane (recentres on the middle slice)")
+    print("  scan|mask|overlay        switch what is rendered")
+    print("  q                        quit")
+
+    while True:
+        count = slices.slice_count(scan_data.shape, axis)
+
+        try:
+            _render_and_save(scan_data, mask_data, axis, index, mode, output)
+            print(f"[{axis} {index + 1}/{count}, {mode}] saved to {output}")
+
+        except ValueError as exc:
+            print(f"error: {exc}")
+
+        try:
+            raw = input("> ").strip()
+
+        except EOFError:
+            print()
+            return 0
+
+        if not raw:
+            continue
+
+        if raw in {"q", "quit", "exit"}:
+            return 0
+
+        if raw in slices.AXES:
+            axis = raw
+            index = slices.middle_slice(scan_data.shape, axis)
+            continue
+
+        if raw in slices.MODES:
+            if ((raw != "scan") and (mask_data is None)):
+                print(f"'{raw}' needs a mask; pass --mask to enable it.")
+                continue
+            mode = raw
+            continue
+
+        try:
+            candidate = int(raw)
+
+        except ValueError:
+            print("Enter a slice number, a plane name, a mode name, or 'q'.")
+            continue
+
+        if not (0 <= candidate < count):
+            print(f"Slice must be between 0 and {count - 1}.")
+            continue
+
+        index = candidate
+
+
+def _run_visualize(arguments: argparse.Namespace) -> int:
+    try:
+        scan_image, scan_data = slices.load_scan(arguments.image)
+
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    mask_data = None
+    if arguments.mask is not None:
+        try:
+            mask_data = slices.load_mask(arguments.mask, reference=scan_image)
+
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
+    mode = arguments.mode or ("overlay" if (mask_data is not None) else "scan")
+    if ((mode != "scan") and (mask_data is None)):
+        print(f"error: --mode {mode} requires --mask.", file=sys.stderr)
+        return 2
+
+    axis = arguments.axis
+    index = (arguments.slice if (arguments.slice is not None) else slices.middle_slice(scan_data.shape, axis))
+
+    if arguments.interactive:
+        return _run_interactive(scan_data, mask_data, axis, index, mode, arguments.output)
+
+    try:
+        _render_and_save(scan_data, mask_data, axis, index, mode, arguments.output)
+
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    count = slices.slice_count(scan_data.shape, axis)
+    print(f"Saved {axis} slice {index + 1}/{count} ({mode}) to {arguments.output}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
     parser = build_parser()
@@ -161,6 +277,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if arguments.command == "serve":
         return _run_server(arguments)
+
+    if (arguments.command == "visualize"):
+        return _run_visualize(arguments)
+
+    if (arguments.command == "review"):
+        return review.run()
 
     parser.error(f"Unknown command: {arguments.command}")
     return 2
