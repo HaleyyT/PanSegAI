@@ -1,0 +1,7 @@
+include prototype/live.html prototype/live.css prototype/live.js
+recursive-include prototype/assets *.png
+include docs/deployment/client_cli.md
+recursive-include scripts/client_demo *.py
+recursive-include scripts/client_demo *.md
+include scripts/build_client_demo.py
+include docs/deployment/clean_install_walkthrough.md

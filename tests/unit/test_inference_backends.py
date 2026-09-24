@@ -60,7 +60,7 @@ def test_predicts_binary_mask_and_records_settings(monkeypatch: pytest.MonkeyPat
 
 
 def test_rejects_unknown_device() -> None:
-    with pytest.raises(ValueError, match="'cpu' or 'cuda'"):
+    with pytest.raises(ValueError, match="TotalSegmentator supports"):
         backends.TotalSegmentatorBackend().predict(make_image(), device="mps",)
 
 

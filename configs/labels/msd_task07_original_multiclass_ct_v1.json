@@ -1,0 +1,14 @@
+{
+  "config_version": "msd_task07_original_multiclass_ct_v1",
+  "status": "FROZEN_SECONDARY_SOURCE_LABEL_COMPARATOR",
+  "target_name": "msd_task07_multiclass_ct_v1",
+  "mapping": {
+    "0": 0,
+    "1": 1,
+    "2": 2
+  },
+  "meaning": "Original MSD Task07 three-class source representation: background, pancreas, and tumour/mass remain distinct labels.",
+  "raw_data_policy": "This identity mapping preserves raw source labels. Raw files must not be edited.",
+  "comparison_role": "Secondary source-label comparator requested alongside binary target definitions. Report class-specific metrics; do not compare a binary TotalSegmentator pancreas prediction to tumour-class performance as if it were a tumour model.",
+  "frozen_protocol_package": "data/kaggle_uploads/pansegai_msd_ct_original_multiclass_protocol_v1"
+}

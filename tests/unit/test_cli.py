@@ -9,7 +9,7 @@ from pansegai.inference.backends import TotalSegmentatorBackend
 from pansegai.inference.runner import RunArtifacts
 
 
-@pytest.mark.parametrize(("arguments", "expected"), [(["--help"], "PanSegAI pancreas segmentation tooling"), (["infer", "--help"], "--device {cpu,cuda}"),],)
+@pytest.mark.parametrize(("arguments", "expected"), [(["--help"], "PanSegAI pancreas segmentation tooling"), (["infer", "--help"], "--device {auto,cpu,cuda,mps}"),],)
 def test_help_exits_successfully(arguments: list[str], expected: str, capsys: pytest.CaptureFixture[str],) -> None:
     with pytest.raises(SystemExit) as exit_info:
         cli.main(arguments)
@@ -18,7 +18,7 @@ def test_help_exits_successfully(arguments: list[str], expected: str, capsys: py
     assert expected in capsys.readouterr().out
 
 
-@pytest.mark.parametrize(("arguments", "expected"), [(["infer"], "--input"), (["infer", "--input", "ct.nii.gz", "--output", "mask.nii.gz", "--device", "mps",], "invalid choice",),],)
+@pytest.mark.parametrize(("arguments", "expected"), [(["infer"], "--input"), (["infer", "--input", "ct.nii.gz", "--output", "mask.nii.gz", "--device", "metal",], "invalid choice",),],)
 def test_parser_error_exit_with_code_two(arguments: list[str], expected: str, capsys: pytest.CaptureFixture[str],) -> None:
     with pytest.raises(SystemExit) as exit_info:
         cli.main(arguments)
@@ -45,6 +45,7 @@ def test_success_reports_artifact_paths(tmp_path: Path, monkeypatch: pytest.Monk
         return RunArtifacts(mask_path=output_path, metadata_path=metadata_path, metadata={},)
 
     monkeypatch.setattr(cli, "run_inference", fake_run_inference)
+    monkeypatch.setattr(cli, "choose_device", lambda requested, **_kwargs: requested)
 
     status = cli.main(["infer", "--input", str(input_path), "--output", str(output_path), "--device", "cuda", "--fast", "--overwrite",])
 
