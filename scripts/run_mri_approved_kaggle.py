@@ -98,6 +98,38 @@ def source_matches(path: Path, fingerprint: dict, kind: str) -> None:
         raise ValueError(f"Source content/geometry mismatch: {fingerprint['case_id']} {kind}")
 
 
+def resolve_portable_source(source: Path, dev: list[dict]) -> dict[str, Path]:
+    """Allow gzip extraction, never content changes, extra cases or ambiguity.
+
+    Source administrative files remain byte-checked. Medical files are checked
+    against byte/canonical fingerprints by source_matches before the builder.
+    Protocol/code packages still require their complete original byte seals.
+    """
+    index = json.loads((source / "integrity.json").read_text())
+    medical = lambda name: name.endswith((".nii", ".nii.gz"))
+    metadata = {name: digest for name, digest in index.items() if not medical(name)}
+    actual_metadata = {str(p.relative_to(source)) for p in source.rglob("*")
+                       if p.is_file() and p.name != "integrity.json" and not medical(p.name)}
+    if actual_metadata != set(metadata):
+        raise ValueError("Source metadata inventory mismatch")
+    for name, digest in metadata.items():
+        if file_hash(checked_path(source, name)) != digest:
+            raise ValueError(f"Source metadata hash mismatch: {name}")
+    resolved = {}
+    for row in dev:
+        for field in ("source_image_path", "source_mask_path"):
+            relative = row[field]
+            variants = {relative, relative[:-3] if relative.endswith(".gz") else relative + ".gz"}
+            matches = [checked_path(source, name) for name in variants if checked_path(source, name).is_file()]
+            if len(matches) != 1:
+                raise ValueError(f"Missing or ambiguous source NIfTI: {relative}")
+            resolved[relative] = matches[0]
+    actual = {p.resolve() for p in source.rglob("*") if p.is_file() and medical(p.name)}
+    if actual != set(resolved.values()):
+        raise ValueError("Unexpected, missing or locked NIfTI in development source")
+    return resolved
+
+
 def verify_preprocessed_arrays(folder: Path, dataset: Path, cases: set[str], config: dict, output: Path) -> None:
     """Check actual transformed arrays and record physical foreground changes.
 
@@ -156,7 +188,7 @@ def preprocess(input_root: Path, output: Path, protocol: Path, policy: dict, dev
     import numpy as np
 
     source = unique(input_root, "mri_source_scope.json").parent
-    verify_seal(source)
+    portable_paths = resolve_portable_source(source, dev)
     fingerprints = unique(input_root, "source_fingerprints.csv").parent
     verify_seal(fingerprints)
     scope = json.loads((source / "mri_source_scope.json").read_text())
@@ -166,10 +198,6 @@ def preprocess(input_root: Path, output: Path, protocol: Path, policy: dict, dev
     if scope["protocol_manifest_sha256"] != file_hash(protocol / "manifest.csv"):
         raise ValueError("Development source belongs to a different frozen manifest")
     lookup = {r["case_id"]: r for r in read_rows(fingerprints / "source_fingerprints.csv")}
-    actual = {str(p.relative_to(source)) for p in source.rglob("*") if p.name.endswith((".nii", ".nii.gz"))}
-    wanted = {r[k] for r in dev for k in ("source_image_path", "source_mask_path")}
-    if actual != wanted:
-        raise ValueError("Unexpected, missing or locked NIfTI in development source")
     runtime_rows = []
     for index, row in enumerate(dev, 1):
         fingerprint = lookup[row["source_case_id"]]
@@ -177,7 +205,7 @@ def preprocess(input_root: Path, output: Path, protocol: Path, policy: dict, dev
         for kind, field in (("image", "source_image_path"), ("mask", "source_mask_path")):
             if row[field] != fingerprint[f"{kind}_archive_member"]:
                 raise ValueError("Fingerprint path does not match frozen source identity")
-            path = checked_path(source, row[field])
+            path = portable_paths[row[field]]
             source_matches(path, fingerprint, kind)
             resolved[field] = str(path)
             resolved[f"source_{kind}_sha256"] = file_hash(path)
@@ -227,7 +255,8 @@ def preprocess(input_root: Path, output: Path, protocol: Path, policy: dict, dev
         "status": "PREPROCESSING_COMPLETE", "protocol_manifest_sha256": file_hash(protocol / "manifest.csv"),
         "dataset_name": dataset.name, "case_ids": sorted(expected), "nnunet_version": policy["nnunet_version"],
         "splits": splits, "source_verified": True, "planning_scope": "SHARED_DEVELOPMENT_ONLY",
-        "annotation_review": "SCREENING_BASED_ELIGIBILITY_ADOPTION_NOT_CLINICAL_ADJUDICATION"})
+        "annotation_review": "SCREENING_BASED_ELIGIBILITY_ADOPTION_NOT_CLINICAL_ADJUDICATION",
+        "workflow_runtime_sha256": file_hash(Path(__file__))})
     seal(output, "artifact_integrity.json")
 
 
@@ -265,7 +294,8 @@ def train(input_root: Path, output: Path, protocol: Path, policy: dict, dev: lis
     write_json(output / "mri_training_contract.json", {"status": "FOLD_TRAINING_AND_VALIDATION_COMPLETE",
                "fold": fold, "epochs": 100, "trainer": policy["trainer"], "split": splits[fold],
                "target_version": dev[0]["target_version"], "protocol_manifest_sha256": file_hash(protocol / "manifest.csv"),
-               "checkpoint_sha256": file_hash(checkpoint), "checkpoint": str(checkpoint.relative_to(output))})
+               "checkpoint_sha256": file_hash(checkpoint), "checkpoint": str(checkpoint.relative_to(output)),
+               "workflow_runtime_sha256": file_hash(Path(__file__))})
 
 
 def main() -> None:

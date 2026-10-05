@@ -42,6 +42,27 @@ def test_canonical_check_requires_voxels_and_geometry(tmp_path):
         runtime.source_matches(path, fingerprint, "image")
 
 
+def test_gzip_extraction_allowed_but_extra_source_rejected(tmp_path):
+    import gzip
+    data = np.arange(64, dtype=np.int16).reshape(4, 4, 4)
+    for name in ("image.nii.gz", "mask.nii.gz"):
+        nib.save(nib.Nifti1Image(data, np.eye(4)), tmp_path / name)
+    (tmp_path / "mri_source_scope.json").write_text("immutable scope")
+    seal(tmp_path)
+    dev = [{"source_image_path": "image.nii.gz", "source_mask_path": "mask.nii.gz"}]
+    image = tmp_path / "image.nii.gz"
+    fingerprint = {"case_id": "TEST", "image_sha256": file_hash(image),
+                   "image_content_sha256": content_digest(data, np.eye(4))}
+    with gzip.open(image, "rb") as stream:
+        (tmp_path / "image.nii").write_bytes(stream.read())
+    image.unlink()
+    paths = runtime.resolve_portable_source(tmp_path, dev)
+    runtime.source_matches(paths["image.nii.gz"], fingerprint, "image")
+    nib.save(nib.Nifti1Image(data, np.eye(4)), tmp_path / "locked_case.nii.gz")
+    with pytest.raises(ValueError, match="locked NIfTI"):
+        runtime.resolve_portable_source(tmp_path, dev)
+
+
 def training_fixture(tmp_path):
     protocol = tmp_path / "protocol"
     protocol.mkdir()

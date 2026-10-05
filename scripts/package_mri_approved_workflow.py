@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from pansegai.data.mri_audit import sha256_stream
 from pansegai.data.mri_governed_workflow import (
     assign_groups, checked_path, file_hash, fold_splits, read_rows, seal,
-    select_cohort, write_json, write_rows,
+    select_cohort, write_json, write_rows, verify_seal,
 )
 from pansegai.data.mri_nnunet_preprocessing import load_frozen_manifest
 
@@ -35,16 +35,42 @@ def archive(folder: Path) -> Path:
     return destination
 
 
+def export_runtime(code: Path, policy: dict, revision: str) -> None:
+    runtime_paths = ["src/pansegai/__init__.py", "src/pansegai/data/__init__.py",
+                     "src/pansegai/data/mri_audit.py", "src/pansegai/data/mri_nnunet_preprocessing.py",
+                     "src/pansegai/data/mri_governed_workflow.py", "scripts/run_mri_approved_kaggle.py"]
+    for relative in runtime_paths:
+        destination = code / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, destination)
+    write_json(code / "mri_workflow_code.json", {"protocol_version": policy["protocol_version"], "git_base": revision,
+               "source_portability": "Exact bytes or identical decoded voxels/geometry after gzip extraction"})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--evidence-root", type=Path, help="Optional fresh metadata-only directory to retain in Git")
+    parser.add_argument("--runtime-protocol", type=Path, help="Export a portable runtime v2 only; preserve an existing frozen protocol/source release")
     args = parser.parse_args()
     output = args.output_root.resolve()
     if output.exists() or output.is_relative_to(ROOT / "data/raw"):
         raise ValueError("Use a fresh output directory outside immutable raw data")
     if args.evidence_root and args.evidence_root.exists():
         raise ValueError("Evidence directory already exists; do not overwrite a recorded freeze")
+    if args.runtime_protocol:
+        verify_seal(args.runtime_protocol)
+        policy = json.loads((args.runtime_protocol / "protocol.json").read_text())
+        output.mkdir(parents=True)
+        code = output / "pansegai_mri_t2_workflow_code_v2"
+        code.mkdir()
+        export_runtime(code, policy, subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
+        seal(code)
+        zip_path = archive(code)
+        write_json(output / "runtime_verification.json", {"compatible_protocol": policy["protocol_version"],
+                   "zip_sha256": file_hash(zip_path), "source_and_manifest_changed": False})
+        print(zip_path)
+        return
     policy = json.loads((ROOT / "configs/experiments/mri_approved_preprocessing_v1.json").read_text())
     if policy["status"] != "FROZEN" or policy["approval_owner"] != "Haley":
         raise ValueError("Explicit eligibility-policy adoption is required")
@@ -135,14 +161,7 @@ def main() -> None:
     write_rows(fingerprints / "source_fingerprints.csv", [{key: r[key] for key in fields} for r in audit])
     write_json(fingerprints / "fingerprint_contract.json", {"verified_raw_pairs": len(audit),
                "canonical_basis": "Existing audit of byte-identical source", "raw_zip_sha256": file_hash(source_zip)})
-    runtime_paths = ["src/pansegai/__init__.py", "src/pansegai/data/__init__.py",
-                     "src/pansegai/data/mri_audit.py", "src/pansegai/data/mri_nnunet_preprocessing.py",
-                     "src/pansegai/data/mri_governed_workflow.py", "scripts/run_mri_approved_kaggle.py"]
-    for relative in runtime_paths:
-        destination = code / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / relative, destination)
-    write_json(code / "mri_workflow_code.json", {"protocol_version": policy["protocol_version"], "git_base": revision})
+    export_runtime(code, policy, revision)
     hashes = {folder.name: seal(folder) for folder in (protocol, source, fingerprints, code)}
     zips = [archive(folder) for folder in (protocol, source, fingerprints, code)]
     summary = {"status": "PACKAGED_NOT_KAGGLE_EXECUTED", "audited": len(audit), "retained": len(manifest),
