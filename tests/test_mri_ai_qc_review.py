@@ -121,7 +121,11 @@ def test_exporter_preserves_human_records_and_publishes_exact_scope(tmp_path):
     assert summary['source_hashes_reverified_count'] == 382
     assert summary['cohort_dispositions'] == {'ELIGIBLE': 264, 'ELIGIBLE_WITH_FLAG': 112, 'INELIGIBLE_PRIMARY': 6}
     assert summary['human_signoff_granted'] is False
+    assert summary['decision_review_owner'] == 'Haley'
+    assert summary['decision_review_status'] == 'AWAITING_HALEY_REVIEW'
     assert summary['formal_split_created'] is False
+    assert b'\r' not in (output / 'ai_visual_qc_review_v1.csv').read_bytes()
+    assert b'\r' not in (output / 'cohort_qc_dispositions_v1.csv').read_bytes()
     rerun = subprocess.run(command, capture_output=True, text=True)
     assert rerun.returncode != 0
     assert 'do not overwrite' in rerun.stderr

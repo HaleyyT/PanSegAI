@@ -110,7 +110,7 @@ def centre_proposal(row, identity_policy):
 
 def write_csv(path, rows):
     with path.open('w', newline='') as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
 
@@ -118,7 +118,7 @@ def write_csv(path, rows):
 def write_visual_index(output, rows):
     """Human-readable case decisions with direct links to inspected evidence."""
     lines = ['# Case-by-case AI screening index', '',
-             'All original 83 selected cases and six additional gap cases are screened. This is AI review, not independent human/clinical sign-off.', '',
+             'Automatic screening is complete for all original 83 selected cases and six additional gap cases. Decisions await Haley\'s review; no human/clinical sign-off is implied.', '',
              '| Case | AI decision | Observation | Inspected evidence |',
              '|---|---|---|---|']
     for row in rows:
@@ -190,6 +190,8 @@ def main():
             'canonical_centre_proposal': centre_proposal(numerical, identity_policy),
             'qc_task_status': 'COMPLETE_AI_SCREENING' if case in expected else 'COMPLETE_TECHNICAL_ONLY',
             'reviewer': observations['reviewer'], 'review_date': observations['review_date'],
+            'decision_review_owner': observations['decision_review_owner'],
+            'decision_review_status': observations['decision_review_status'],
             'ai_disposition': disposition, 'reason_code': reason,
             'flags': json.dumps(sorted(flags)),
             'visual_observation': observations['cases'].get(case, 'Not selected for visual review; full-volume numerical audit only.'),
@@ -208,6 +210,9 @@ def main():
     visual = [r for r in rows if r['case_id'] in expected]
     summary = {
         'status': 'AI_QC_SCREENING_COMPLETE', 'review_version': observations['review_version'],
+        'review_type': observations['review_type'],
+        'decision_review_owner': observations['decision_review_owner'],
+        'decision_review_status': observations['decision_review_status'],
         'review_date': observations['review_date'], 'source_case_count': len(rows),
         'original_selected_count': len(selected), 'additional_visual_cases': sorted(expected - set(selected)),
         'visual_review_count': len(visual), 'visual_cases_pending': 0,
