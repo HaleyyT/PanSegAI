@@ -24,7 +24,24 @@ from pansegai.data.mri_nnunet_preprocessing import (
     required_manifest_fields,
     load_target_mapping,
     validate_readiness,
+    write_target_mask,
 )
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int16, np.float32])
+def test_identity_mask_recompression_preserves_canonical_content(tmp_path, dtype):
+    from pansegai.data.mri_audit import content_digest
+    data = np.zeros((6, 7, 8), dtype=dtype)
+    data[2:4, 2:5, 2:6] = 1
+    affine = np.diag([0.8, 0.8, 3.0, 1.0])
+    source = tmp_path / "mask.nii"
+    output = tmp_path / "mask.nii.gz"
+    nib.save(nib.Nifti1Image(data, affine), source)
+    write_target_mask(source, output, {0: 0, 1: 1})
+    before, after = nib.load(source), nib.load(output)
+    assert before.get_data_dtype() == after.get_data_dtype()
+    assert content_digest(np.asanyarray(before.dataobj), before.affine) == content_digest(
+        np.asanyarray(after.dataobj), after.affine)
 
 
 def _write_pair(images: Path, labels: Path, case_id: str, value: float = 1.0) -> None:

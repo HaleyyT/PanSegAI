@@ -200,7 +200,15 @@ def inspect_source_pair(row: Mapping[str,str], manifest_path: Path|None, mapping
     return {"image_path":image_path,"mask_path":mask_path,"pre_source_image_sha256":ih,"pre_source_mask_sha256":mh,"image_content_sha256":content_digest(data,image.affine),"mask_content_sha256":content_digest(maskdata,mask.affine),"source_shape_xyz":list(image.shape),"source_spacing_mm_xyz":[float(x) for x in image.header.get_zooms()[:3]],"observed_labels":labels}
 
 def write_target_mask(mask_path:Path,destination:Path,mapping:Mapping[int,int])->None:
-    if all(mapping.get(label)==label for label in mapping) and mask_path.suffixes[-2:]==[".nii",".gz"]: shutil.copy2(mask_path,destination); return
+    # Identity mapping must preserve decoded dtype as well as labels/geometry.
+    # Kaggle can expand .nii.gz into .nii; recompress the original NIfTI instead
+    # of manufacturing a uint8 mask, which changes its canonical fingerprint.
+    if all(mapping.get(label)==label for label in mapping):
+        if mask_path.suffixes[-2:]==[".nii",".gz"]:
+            shutil.copy2(mask_path,destination)
+        else:
+            nib.save(nib.load(str(mask_path)),str(destination))
+        return
     source=nib.load(str(mask_path)); original=np.asanyarray(source.dataobj); derived=np.full(original.shape,-1,dtype=np.int16)
     for old,new in mapping.items(): derived[original==old]=new
     if np.any(derived<0): raise MRIReadinessError(f"Target mapping does not cover all labels in {mask_path}")

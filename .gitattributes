@@ -1,0 +1,5 @@
+# Frozen protocol CSVs are byte-addressed by integrity indexes. Preserve their
+# standard CSV CRLF bytes on checkout; CR at EOL is not trailing whitespace.
+/reports/preprocessing/pansegdata_t2/approved_protocol_v1/*.csv -text whitespace=cr-at-eol
+/reports/preprocessing/pansegdata_t2/approved_runtime_sample_v1/*.csv -text whitespace=cr-at-eol
+/reports/research/ct_evidence_audit_20261008/development_case_audit.csv -text whitespace=cr-at-eol
