@@ -18,7 +18,7 @@ import nibabel as nib
 import numpy as np
 
 from pansegai.inference.backends import InferenceBackend
-from pansegai.inference.io import load_ct_image, normalise_label_mask, validate_output_paths
+from pansegai.inference.io import load_mri_image, load_ct_image, normalise_label_mask, validate_output_paths
 
 
 @dataclass(frozen=True)
@@ -61,12 +61,17 @@ def _code_revision() -> dict[str, object]:
     return {"commit": commit, "dirty": bool(status.strip()), "source": "git",}
 
 
-def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBackend, device: str, overwrite: bool = False,) -> RunArtifacts:
+def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBackend, device: str, overwrite: bool = False, modality: str = "CT",) -> RunArtifacts:
     """RUn validated inference and publish a mask with provenance JSON."""
     started_at = datetime.now(timezone.utc)
     run_started = perf_counter()
 
-    image = load_ct_image(input_path)
+    if modality not in {"CT", "MRI_T2"}:
+        raise ValueError("Unsupported inference modality.")
+    task = getattr(backend, 'task', None)
+    if task in {'total', 'total_mr'} and (task == 'total_mr') != (modality == 'MRI_T2'):
+        raise ValueError('TotalSegmentator task does not match the declared input modality.')
+    image = load_mri_image(input_path) if modality == "MRI_T2" else load_ct_image(input_path)
     mask_path, metadata_path = validate_output_paths(input_path, output_path, overwrite=overwrite,)
     source_path = input_path.expanduser().resolve()
     input_sha256 = _sha256_file(source_path)
@@ -96,6 +101,7 @@ def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBack
         completed_at = datetime.now(timezone.utc)
         metadata: dict[str, object] = {
             "schema_version": 1,
+            "modality": modality,
             "status": "success",
             "started_at_utc": started_at.isoformat(),
             "completed_at_utc": completed_at.isoformat(),

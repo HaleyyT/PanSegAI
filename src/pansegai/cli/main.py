@@ -16,6 +16,10 @@ from pansegai.inference.backends import (
     choose_device,
 )
 from pansegai.inference.runner import run_inference
+from pansegai.inference.registry import total_adapter_ready, get_model, model_catalog
+from pansegai.inference.mri import MRIReviewBackend, validate_mri_review_request
+from pansegai.inference.mri_release import MRIReleaseBackend, load_release_policy, classify_mri_upload
+from pansegai.inference.cancellation import RunCancellation
 from pansegai.inference.fold2 import (
     validate_fold2_demo_reference,
     validate_fold2_demo_request,
@@ -28,10 +32,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pansegai", description="PanSegAI pancreas segmentation tooling.",)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    infer = commands.add_parser("infer", help="Segment the pancreas in a 3D CT NIfTI image.", description="Run pancreas segmentation using a selected inference backend.", formatter_class=argparse.ArgumentDefaultsHelpFormatter,)
-    infer.add_argument("--input", type=Path, required=True, help="Input CT image (.nii or .nii.gz).",)
+    infer = commands.add_parser("infer", help="Segment the pancreas in CT or verified MRI T2 development NIfTI.", description="Run pancreas segmentation using a selected inference backend.", formatter_class=argparse.ArgumentDefaultsHelpFormatter,)
+    infer.add_argument("--input", type=Path, required=True, help="Input 3D CT or verified MRI T2 review image (.nii or .nii.gz).",)
     infer.add_argument("--output", type=Path, required=True, help="Output label map (.nii or .nii.gz), with run JSON saved alongside it.",)
-    infer.add_argument("--backend", choices=["totalsegmentator", "nnunetv2"], default="totalsegmentator", help="Segmentation backend.",)
+    infer.add_argument("--backend", choices=["totalsegmentator", "nnunetv2"], help="Legacy backend option; defaults to TotalSegmentator when --model is omitted.",)
+    infer.add_argument("--model", choices=["pansegai", "nnunet", "totalsegmentator"], help="Registered model; pending models are refused, with no fallback.")
+    infer.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT", help="Actual scan modality; MRI deployment is pending.")
+    models = commands.add_parser("models", help="Show registered models, modality, device support and deployment readiness.")
+    models.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT")
+    models.add_argument("--model-bundle", type=Path, help="Optional guarded CT fold-2 bundle to verify.")
+    models.add_argument("--mri-release-policy", type=Path, help="Verify MRI research deployment readiness.")
+    models.add_argument("--json", action="store_true", help="Print machine-readable registry records.")
     infer.add_argument(
         "--device",
         choices=["auto", "cpu", "cuda", "mps"],
@@ -41,12 +52,16 @@ def build_parser() -> argparse.ArgumentParser:
     infer.add_argument("--fast", action="store_true", help="Use TotalSegmentator's faster, lower-resolution model.",)
     infer.add_argument("--overwrite", action="store_true", help="Replace an existing mask and run JSON.",)
     infer.add_argument("--model-bundle", type=Path, help="Fold-2 nnU-Net model-bundle root containing fold_2_run_contract.json.")
-    infer.add_argument("--demo-case-id", help="Required for nnU-Net demo: fold-2 validation case ID, e.g. pancreas_004.")
+    infer.add_argument("--mri-release-policy", type=Path, help="Recorded MRI T2 research-release policy; enables general T2 uploads.")
+    infer.add_argument("--inference-strategy", choices=["single", "ensemble"], default="single", help="MRI research release: one fold or probability mean of folds 0/1/2.")
+    infer.add_argument("--mri-review", action="store_true", help="Opt into verified MRI T2 development review; general MRI deployment remains pending.")
+    infer.add_argument("--demo-case-id", "--review-case-id", help="Required verified development case ID, e.g. pancreas_004 for CT or MCF_0122 for MRI review.")
     infer.add_argument("--protocol-manifest", type=Path, help="Required for nnU-Net demo: matching frozen target protocol manifest.csv.")
     infer.add_argument("--reference", type=Path, help="Optional raw reference label; enables mapped reference overlays and per-class Dice.")
     infer.add_argument("--overlay-dir", type=Path, help="Optional new directory for a static multi-slice HTML report.")
     infer.add_argument("--preprocessing-workers", type=int, default=1, help="nnU-Net preprocessing workers; one is safest for a local one-case demo.")
     infer.add_argument("--export-workers", type=int, default=1, help="nnU-Net export workers; one is safest for a local one-case demo.")
+    infer.add_argument("--enable-tta", action="store_true", help="MRI research release only: enable full mirrored predictions; slower, runtime not profiled for ensemble.")
     infer.add_argument("--disable-tta", action="store_true", help="Disable mirrored test-time augmentation for a faster local demo; do not compare its metric with full-TTA fold results.")
     serve = commands.add_parser("serve-fold2", help="Serve a local browser upload demo for one guarded fold-2 model.")
     serve.add_argument("--model-bundle", type=Path, required=True)
@@ -63,6 +78,18 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--preprocessing-workers", type=int, default=1)
     serve.add_argument("--export-workers", type=int, default=1)
     serve.add_argument("--disable-tta", action="store_true")
+    mri_server = commands.add_parser('serve-mri-review', aliases=['serve-mri'], help='Serve verified MRI T2 development cases using one recorded held-out fold; not a release model.')
+    mri_server.add_argument('--mri-release-policy', type=Path)
+    mri_server.add_argument('--model-bundle', type=Path, required=True)
+    mri_server.add_argument('--protocol-manifest', type=Path, required=True)
+    mri_server.add_argument('--output-root', type=Path, default=Path('mri_review_outputs'))
+    mri_server.add_argument('--host', default='127.0.0.1')
+    mri_server.add_argument('--port', type=int, default=8025)
+    mri_server.add_argument('--device', choices=['auto', 'cpu', 'cuda'], default='auto')
+    mri_server.add_argument('--preprocessing-workers', type=int, default=1)
+    mri_server.add_argument('--export-workers', type=int, default=1)
+    mri_server.add_argument('--enable-tta', action='store_true')
+    mri_server.add_argument('--disable-tta', action='store_true')
     from pansegai.cli.demo import add_commands
     add_commands(commands)
 
@@ -96,37 +123,109 @@ def _run_infer(arguments: argparse.Namespace) -> int:
     backend: TotalSegmentatorBackend | NNUNetV2Backend
 
     try:
+        model_id = arguments.model or ("nnunet" if arguments.backend == "nnunetv2" else "totalsegmentator")
+        selected_model = get_model(model_id, arguments.modality)
+        if arguments.backend and selected_model.backend != arguments.backend:
+            raise ValueError("--model and --backend select different models; choose one consistent selection.")
+        mri_release = arguments.mri_release_policy is not None
+        if arguments.enable_tta and (not mri_release or model_id!='nnunet' or arguments.disable_tta):
+            raise ValueError('--enable-tta requires MRI nnU-Net release and cannot be combined with --disable-tta.')
+        if mri_release and model_id=='nnunet': arguments.disable_tta=not arguments.enable_tta
+        if mri_release and (arguments.modality != 'MRI_T2' or arguments.mri_review or model_id == 'pansegai'):
+            raise ValueError('MRI release policy requires MRI_T2 baseline/comparator and cannot be mixed with --mri-review.')
+        if arguments.inference_strategy != 'single' and (not mri_release or model_id != 'nnunet'):
+            raise ValueError('Ensemble strategy requires the MRI nnU-Net research release.')
+        mri_review = arguments.mri_review and arguments.modality == 'MRI_T2' and model_id in {'nnunet', 'totalsegmentator'}
+        if arguments.mri_review and not mri_review:
+            raise ValueError('--mri-review requires --model nnunet or totalsegmentator with --modality MRI_T2.')
+        if model_id == "pansegai" or (arguments.modality != "CT" and not (mri_review or mri_release)):
+            raise ValueError(next(r["reason"] for r in model_catalog(modality=arguments.modality, interface="cli") if r["id"] == model_id))
+        arguments.backend = selected_model.backend
+        if model_id == "nnunet" and arguments.fast:
+            raise ValueError("--fast applies to TotalSegmentator only; use --disable-tta for nnU-Net.")
+        if model_id == "totalsegmentator" and arguments.disable_tta:
+            raise ValueError("--disable-tta applies to nnU-Net only; TotalSegmentator uses its recorded upstream settings.")
+        if arguments.reference is not None and arguments.overlay_dir is None:
+            raise ValueError("--reference requires --overlay-dir to generate comparison metrics and a review report.")
+        if arguments.device != "auto" and arguments.device not in selected_model.devices:
+            raise ValueError(f"{selected_model.name} does not support {arguments.device}.")
         contract: dict[str, object] | None = None
-        if arguments.backend == "nnunetv2":
-            contract, manifest_row = _validate_fold2_demo_input(arguments)
+        if mri_release:
+            if arguments.model_bundle is None:
+                raise ValueError('MRI release requires --model-bundle pointing to verified fold_0.')
+            probe=MRIReleaseBackend(arguments.model_bundle, policy_path=arguments.mri_release_policy, strategy=arguments.inference_strategy)
+            contract,_,_=probe._load_contract()
+            release_context=classify_mri_upload(arguments.input,case_id=arguments.demo_case_id or arguments.input.name.removesuffix('.gz').removesuffix('.nii'),protocol_manifest=arguments.protocol_manifest or Path(contract['protocol_manifest_path']),contract=contract,strategy=arguments.inference_strategy)
+            if arguments.fast: raise ValueError('MRI comparator uses standard total_mr; --fast is unsupported.')
+        if mri_review:
+            if arguments.model_bundle is None or arguments.demo_case_id is None or arguments.protocol_manifest is None:
+                raise ValueError('MRI review requires --model-bundle, --review-case-id and --protocol-manifest.')
+            verified = validate_mri_review_request(input_path=arguments.input, model_root=arguments.model_bundle, protocol_manifest=arguments.protocol_manifest, case_id=arguments.demo_case_id)
+            contract, manifest_row = verified.contract, verified.manifest_row
             if arguments.reference is not None:
                 validate_fold2_demo_reference(arguments.reference, manifest_row)
-            backend = NNUNetV2Backend(
+        if arguments.backend == "nnunetv2":
+            if not (mri_review or mri_release):
+                contract, manifest_row = _validate_fold2_demo_input(arguments)
+                if arguments.reference is not None:
+                    validate_fold2_demo_reference(arguments.reference, manifest_row)
+            backend_class = MRIReleaseBackend if mri_release else MRIReviewBackend if mri_review else NNUNetV2Backend
+            backend = backend_class(
                 arguments.model_bundle,
                 demo_case_id=arguments.demo_case_id,
                 preprocessing_workers=arguments.preprocessing_workers,
                 export_workers=arguments.export_workers,
                 disable_tta=arguments.disable_tta,
+                **({'cancellation': RunCancellation()} if mri_review or mri_release else {}),
+                **({'policy_path': arguments.mri_release_policy, 'strategy': arguments.inference_strategy} if mri_release else {}),
             )
-            device = choose_device(arguments.device, allow_mps=True)
+            device = choose_device(arguments.device, allow_mps=not (mri_review or mri_release))
         else:
-            backend = TotalSegmentatorBackend(fast=arguments.fast)
+            backend = TotalSegmentatorBackend(fast=arguments.fast, **({'task': 'total_mr', 'cancellation': RunCancellation()} if mri_review or mri_release else {}))
             device = choose_device(arguments.device, allow_mps=False)
         print(f"Resolved inference device: {device}")
-        artifacts = run_inference(arguments.input, arguments.output, backend=backend, device=device, overwrite=arguments.overwrite,)
+        artifacts = run_inference(arguments.input, arguments.output, backend=backend, device=device, overwrite=arguments.overwrite, **({'modality': 'MRI_T2'} if mri_review or mri_release else {}))
+        if artifacts.metadata_path.is_file():
+            metadata = json.loads(artifacts.metadata_path.read_text())
+            if mri_review:
+                metadata['development_review_only'] = True
+                if model_id == 'totalsegmentator':
+                    metadata['training_exposure'] = 'UNKNOWN_PRETRAINING_EXPOSURE'
+            metadata["requested_device"] = arguments.device
+            metadata["resolved_device"] = device
+            if artifacts.mask_path.is_file():
+                from pansegai.inference.demo import prediction_metrics
+                metadata['prediction_measurements'] = prediction_metrics(artifacts.mask_path)
+                metadata['comparison_status'] = 'REFERENCE_REPORT_REQUESTED' if arguments.reference else 'NOT_EVALUATED_NO_REFERENCE'
+            if mri_release:
+                metadata['development_review_only']=False
+                metadata['upload_context']=release_context
+                metadata['training_exposure']=release_context['training_exposure'] if model_id=='nnunet' else 'UNKNOWN_PRETRAINING_EXPOSURE'
+                metadata['inference_strategy']=arguments.inference_strategy if model_id=='nnunet' else None
+            metadata["model_selection"] = {"id": selected_model.id, "name": selected_model.name,
+                                           "modality": arguments.modality, "stage": selected_model.stage,
+                                           "fold": (contract or {}).get("fold") if model_id == 'nnunet' else None,
+                                           "checkpoint_sha256": (contract or {}).get("checkpoint_final_sha256") if model_id == 'nnunet' else None}
+            if mri_release and arguments.inference_strategy=='ensemble':
+                metadata['model_selection'].update(fold=None, checkpoint_sha256=None, folds=[0,1,2])
+            artifacts.metadata_path.write_text(json.dumps(metadata, indent=2) + "\n")
         if arguments.overlay_dir is not None:
             # Matplotlib is optional at inference startup. Import it only when
             # the user actually asks for a visual evidence report.
             from pansegai.inference.demo import map_reference_labels, per_class_dice, render_demo_views
-            label_names = ({1: "pancreas + tumour union"} if contract and len(set(dict(contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"})
+            label_names = ({1: "pancreas"} if contract is None or len(set(dict(contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"})
             with TemporaryDirectory(prefix="pansegai-demo-reference-") as temporary:
                 mapped_reference = None
                 if arguments.reference is not None:
-                    mapped_reference = map_reference_labels(reference_path=arguments.reference, image_path=arguments.input, target_mapping=dict(contract["target_mapping"]) if contract else {"0": 0, "1": 1}, output_path=Path(temporary) / "reference.nii.gz")
+                    mapped_reference = map_reference_labels(reference_path=arguments.reference, image_path=arguments.input, target_mapping=dict(contract["target_mapping"]) if contract else {"0": 0, "1": 1, "2": 1}, output_path=Path(temporary) / "reference.nii.gz")
                 report = render_demo_views(image_path=arguments.input, prediction_path=artifacts.mask_path, reference_path=mapped_reference, output_dir=arguments.overlay_dir, title=f"PanSegAI | {arguments.backend} | {arguments.demo_case_id or arguments.input.stem}", target_name=str(contract.get("target_mapping_version")) if contract else "TotalSegmentator pancreas", label_names=label_names, run_metadata_path=artifacts.metadata_path)
                 if mapped_reference is not None:
                     metrics = per_class_dice(artifacts.mask_path, mapped_reference, backend_result_labels(backend))
                     (report.output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+
+    except KeyboardInterrupt:
+        print('Inference cancelled; model workers were stopped.', file=sys.stderr)
+        return 130
 
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -167,10 +266,12 @@ def _run_server(arguments: argparse.Namespace) -> int:
         model_root=arguments.model_bundle,
         protocol_manifest=arguments.protocol_manifest,
         output_root=arguments.output_root,
-        device=choose_device(arguments.device, allow_mps=True),
+        device=choose_device(arguments.device, allow_mps=arguments.command not in {'serve-mri-review','serve-mri'}),
         preprocessing_workers=arguments.preprocessing_workers,
         export_workers=arguments.export_workers,
-        disable_tta=arguments.disable_tta,
+        disable_tta=arguments.disable_tta or (getattr(arguments,'mri_release_policy',None) is not None and not getattr(arguments,'enable_tta',False)),
+        mri_review=arguments.command in {'serve-mri-review','serve-mri'},
+        mri_release_policy=getattr(arguments,'mri_release_policy',None),
     )
     uvicorn.run(application, host=arguments.host, port=arguments.port)
     return 0
@@ -284,6 +385,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = parser.parse_args(argv)
 
+    if arguments.command == "models":
+        contract, error = {}, None
+        if arguments.model_bundle is not None:
+            try:
+                contract, _, _ = (MRIReleaseBackend(arguments.model_bundle,policy_path=arguments.mri_release_policy) if arguments.modality=='MRI_T2' and arguments.mri_release_policy else NNUNetV2Backend(arguments.model_bundle))._load_contract()
+            except (OSError, ValueError, RuntimeError) as exc:
+                error = str(exc)
+        catalog = model_catalog(modality=arguments.modality, interface="cli",
+                                nnunet_ready=bool(contract), nnunet_error=error, contract=contract)
+        if arguments.modality=='MRI_T2' and arguments.mri_release_policy:
+            for record in catalog:
+                record['available']=bool(contract) and (record['id']=='nnunet' or record['id']=='totalsegmentator' and total_adapter_ready())
+                record['devices']=('cpu','cuda')
+                record['reason']=error or ('Verified MRI T2 research release; general upload exposure unverified.' if record['available'] else 'Candidate not promoted or adapter not installed.')
+                if record['id']=='nnunet' and record['available']:record['strategies']=['single','ensemble']
+        if arguments.json:
+            print(json.dumps({"schema_version": 1, "modality": arguments.modality, "models": catalog}, indent=2))
+        else:
+            from rich.console import Console
+            from rich.table import Table
+            table = Table(title=f"PanSegAI model registry · {arguments.modality}")
+            for column in ("Model", "Devices", "Status", "Details"):
+                table.add_column(column)
+            for record in catalog:
+                table.add_row(record['name'], ', '.join(record['devices']),
+                              '[green]Ready[/green]' if record['available'] else '[yellow]Pending[/yellow]', record['reason'])
+            Console().print(table)
+        return 0
+
     if arguments.command in {"configure", "doctor", "demo", "studio", "inspect"}:
         from pansegai.cli.demo import dispatch
         return dispatch(arguments)
@@ -291,7 +421,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if (arguments.command == "infer"):
         return _run_infer(arguments)
 
-    if arguments.command == "serve-fold2":
+    if arguments.command in {"serve-fold2", "serve-mri-review", "serve-mri"}:
         return _run_server(arguments)
 
     if (arguments.command == "visualize"):

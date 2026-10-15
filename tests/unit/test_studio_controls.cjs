@@ -49,3 +49,20 @@ for (const id of ['image','reference']) {
   const input = uploadHtml.match(new RegExp('<input id="' + id + '"[^>]*>'))[0];
   assert(!/\baccept=/.test(input), 'Native picker must allow NIfTI selection on macOS');
 }
+
+context.result={...context.result, reference_present:false, upload_context:{training_exposure:'HELD_OUT_BY_CONFIGURED_FOLD',fold:0}, provenance:{model_selection:{id:'nnunet',name:'nnU-Net',modality:'MRI_T2',fold:0},backend:{fold:0,modality:'MRI_T2',test_time_augmentation_enabled:false}}};
+vm.runInContext('showServerResult(result)',context);
+assert.equal(node('#topExposure').textContent,'Held out by fold 0');
+assert.equal(node('#selectedLane').textContent,'nnU-Net · fold 0');
+assert(!node('#percentile').textContent.includes('tumour'));
+console.log('PASS: MRI saved-result model/fold and source-pancreas wording');
+
+context.result={...context.result, upload_context:{training_exposure:'TWO_MEMBERS_TRAINED_ON_CASE'}, provenance:{model_selection:{id:'nnunet',name:'nnU-Net',modality:'MRI_T2',fold:null,folds:[0,1,2],inference_strategy:'ensemble'},backend:{modality:'MRI_T2'}}};
+vm.runInContext('showServerResult(result)',context);
+assert.equal(node('#selectedLane').textContent,'nnU-Net · ensemble folds 0, 1, 2');
+assert.equal(node('#topModel').textContent,'nnU-Net / Three-fold ensemble');
+assert(node('#topExposure').textContent.includes('not held-out evaluation'));
+context.result.upload_context.training_exposure='UNVERIFIED_TRAINING_EXPOSURE';
+vm.runInContext('showServerResult(result)',context);
+assert.equal(node('#topExposure').textContent,'Unknown — unseen status not verified');
+console.log('PASS: ensemble identities and training exposure are not mistaken for fold-2 held-out results');

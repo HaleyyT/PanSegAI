@@ -74,3 +74,71 @@ def test_backend_failure_returns_code_one(tmp_path: Path, monkeypatch: pytest.Mo
 
     assert (status == 1)
     assert "model unavailable" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("requested,resolved", [("cpu", "cpu"), ("cuda", "cuda"), ("auto", "cpu")])
+def test_model_device_selection_and_provenance(tmp_path, monkeypatch, requested, resolved):
+    import json
+    mask = tmp_path / "mask.nii"
+    metadata = tmp_path / "mask.json"
+    seen = []
+    def choose(value, *, allow_mps):
+        assert value == requested
+        assert allow_mps is False
+        return resolved
+    def predict(image, output, *, backend, device, overwrite):
+        seen.append(device)
+        metadata.write_text("{}")
+        return RunArtifacts(mask_path=mask, metadata_path=metadata, metadata={})
+    monkeypatch.setattr(cli, "choose_device", choose)
+    monkeypatch.setattr(cli, "run_inference", predict)
+    assert cli.main(["infer", "--model", "totalsegmentator", "--device", requested,
+                     "--input", str(tmp_path/"scan.nii"), "--output", str(mask)]) == 0
+    assert seen == [resolved]
+    data = json.loads(metadata.read_text())
+    assert data["requested_device"] == requested
+    assert data["resolved_device"] == resolved
+    assert data["model_selection"]["id"] == "totalsegmentator"
+
+
+def test_explicit_unavailable_cuda_never_starts_cli_inference(tmp_path, monkeypatch, capsys):
+    def fail(*args, **kwargs):
+        raise RuntimeError("CUDA unavailable")
+    monkeypatch.setattr(cli, "choose_device", fail)
+    monkeypatch.setattr(cli, "run_inference", lambda *args, **kwargs: pytest.fail("inference must not start"))
+    assert cli.main(["infer", "--model", "totalsegmentator", "--device", "cuda",
+                     "--input", str(tmp_path/"scan.nii"), "--output", str(tmp_path/"mask.nii")]) == 1
+    assert "CUDA unavailable" in capsys.readouterr().err
+
+
+def test_totalsegmentator_review_merges_reference_and_labels_pancreas(tmp_path, monkeypatch):
+    import json
+    import nibabel as nib
+    import numpy as np
+    import pansegai.inference.demo as demo
+    from types import SimpleNamespace
+    image = tmp_path / "scan.nii"
+    reference = tmp_path / "reference.nii"
+    mask = tmp_path / "mask.nii"
+    metadata = tmp_path / "mask.json"
+    values = np.zeros((3, 4, 5), dtype=np.uint8)
+    values[1, 1, 1] = 1
+    values[1, 1, 2] = 2
+    nib.save(nib.Nifti1Image(values, np.eye(4)), reference)
+    nib.save(nib.Nifti1Image((values > 0).astype(np.uint8), np.eye(4)), mask)
+    captured = {}
+    def render(**kwargs):
+        captured.update(kwargs)
+        kwargs["output_dir"].mkdir()
+        return SimpleNamespace(output_dir=kwargs["output_dir"])
+    def predict(*args, **kwargs):
+        metadata.write_text("{}")
+        return RunArtifacts(mask_path=mask, metadata_path=metadata, metadata={})
+    monkeypatch.setattr(cli, "run_inference", predict)
+    monkeypatch.setattr(demo, "render_demo_views", render)
+    out = tmp_path / "review"
+    assert cli.main(["infer", "--model", "totalsegmentator", "--device", "cpu",
+                     "--input", str(reference), "--output", str(mask),
+                     "--reference", str(reference), "--overlay-dir", str(out)]) == 0
+    assert captured["label_names"] == {1: "pancreas"}
+    assert json.loads((out / "metrics.json").read_text())["foreground_mean_dice"] == 1.0

@@ -105,3 +105,33 @@ def test_converts_backend_system_exit_to_runtime_error(monkeypatch: pytest.Monke
 
     with pytest.raises(RuntimeError, match="exit code: 7"):
         backends.TotalSegmentatorBackend().predict(make_image(), device="cpu",)
+
+
+def test_rejects_unreviewed_totalsegmentator_version_before_prediction(monkeypatch):
+    calls = []
+    install_fake_dependencies(monkeypatch, lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(backends, "version", lambda package: "2.17.0")
+    with pytest.raises(RuntimeError, match="2.18.0 is required"):
+        backends.TotalSegmentatorBackend().predict(make_image(), device="cpu")
+    assert calls == []
+
+
+@pytest.mark.parametrize('device,upstream', [('cpu','cpu'),('cuda','gpu')])
+def test_mri_total_uses_full_scan_standard_resolution(monkeypatch,device,upstream):
+    calls=[]
+    def fake(input,output,**settings):
+        calls.append(settings)
+        nib.save(nib.Nifti1Image(np.zeros(input.shape,dtype=np.uint8),input.affine),output/'pancreas.nii.gz')
+    install_fake_dependencies(monkeypatch,fake)
+    result=backends.TotalSegmentatorBackend(task='total_mr').predict(make_image(),device=device)
+    assert calls[0]['task']=='total_mr'
+    assert calls[0]['roi_subset'] is None
+    assert calls[0]['fast'] is False and calls[0]['robust_crop'] is False
+    assert calls[0]['device']==upstream
+    assert result.provenance['modality']=='MRI_T2'
+    assert result.provenance['model']=='TotalSegmentator/total_mr'
+
+
+def test_mri_total_rejects_changed_resolution_before_inference():
+    with pytest.raises(ValueError,match='standard-resolution'):
+        backends.TotalSegmentatorBackend(task='total_mr',fast=True).predict(make_image(),device='cpu')

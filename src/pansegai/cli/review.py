@@ -21,7 +21,8 @@ import numpy as np
 from pansegai.visualization import slices
 
 
-ASSETS_DIR = Path(__file__).resolve().parents[3] / "prototype" / "assets"
+_PACKAGED_ASSETS = Path(__file__).resolve().parents[1] / "web" / "static" / "assets"
+ASSETS_DIR = _PACKAGED_ASSETS if _PACKAGED_ASSETS.is_dir() else Path(__file__).resolve().parents[3] / "prototype" / "assets"
 SAMPLE_SCAN = ASSETS_DIR / "ct_scan.nii.gz"
 SAMPLE_MASK = ASSETS_DIR / "pancreas_mask.nii.gz"
 # Shown in prompts/examples: a short, realistic-looking relative path

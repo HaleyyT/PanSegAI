@@ -99,3 +99,6 @@ COMP3888_TH10_03_P35.Rproj
 
 # Private project documents
 docs/private
+
+# Local wheel build output
+build/

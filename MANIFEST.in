@@ -5,3 +5,5 @@ recursive-include scripts/client_demo *.py
 recursive-include scripts/client_demo *.md
 include scripts/build_client_demo.py
 include docs/deployment/clean_install_walkthrough.md
+
+recursive-include prototype/assets *.nii.gz

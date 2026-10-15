@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import re
 import shutil
@@ -17,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from pansegai.inference.backends import NNUNetV2Backend, choose_device
+from pansegai.inference.backends import NNUNetV2Backend, TotalSegmentatorBackend, choose_device
 from pansegai.inference.demo import (
     live_binary_metrics,
     prediction_metrics,
@@ -29,7 +30,10 @@ from pansegai.inference.fold2 import (
     validate_fold2_demo_reference,
     validate_fold2_demo_request,
 )
+from pansegai.inference.mri import MRIReviewBackend, validate_mri_review_request
+from pansegai.inference.mri_release import MRIReleaseBackend, load_release_policy, classify_mri_upload
 from pansegai.inference.runner import run_inference
+from pansegai.inference.registry import model_catalog, require_web_selection, total_adapter_ready
 from pansegai.inference.cancellation import RunCancellation, InferenceCancelled
 from pansegai.inference.uploads import classify_upload, validate_case_id
 from pansegai.web.slice_stack import export_slice_stack
@@ -87,23 +91,33 @@ def create_fold2_app(
     preprocessing_workers: int = 1,
     export_workers: int = 1,
     disable_tta: bool = False,
+    mri_review: bool = False,
+    mri_release_policy: Path | None = None,
 ) -> FastAPI:
     """Create a one-model browser app; model selection is explicit at launch."""
+    mri_release = mri_review and mri_release_policy is not None
+    if mri_release_policy is not None and not mri_review:
+        raise ValueError('MRI release policy cannot configure a CT server.')
     outputs = output_root.expanduser().resolve()
     outputs.mkdir(parents=True, exist_ok=True)
     packaged = Path(__file__).resolve().parent / "static"
     prototype = packaged if packaged.is_dir() else Path(__file__).resolve().parents[3] / "prototype"
-    contract_path = model_root.expanduser().resolve() / "fold_2_run_contract.json"
+    contract_path = model_root.expanduser().resolve() / ("mri_review_contract.json" if mri_review else "fold_2_run_contract.json")
     try:
         contract = json.loads(contract_path.read_text(encoding="utf-8"))
-        NNUNetV2Backend(model_root)._load_contract()
+        (MRIReviewBackend(model_root) if mri_review else NNUNetV2Backend(model_root))._load_contract()
+        if mri_release:
+            load_release_policy(mri_release_policy, model_root)
+        if mri_review and not mri_release and not contract.get('review_cases'):
+            raise ValueError('No verified local MRI development-review scans are configured for this fold.')
         configured_error: str | None = None
     except (OSError, ValueError, RuntimeError) as exc:
         contract, configured_error = {}, str(exc)
+    protocol_digest = hashlib.sha256(protocol_manifest.read_bytes()).hexdigest() if protocol_manifest.is_file() else None
     inference_lock = Lock()
     state_lock = Lock()
     active_run: tuple[str, RunCancellation] | None = None
-    app = FastAPI(title="PanSegAI fold-2 research demo")
+    app = FastAPI(title="PanSegAI MRI T2 research inference" if mri_release else "PanSegAI MRI T2 development review" if mri_review else "PanSegAI CT research demo")
     # The polished prototype is served separately during local demos on port
     # 4173. Limit browser access to that local origin rather than allowing an
     # arbitrary website to submit scans to this research-only service.
@@ -133,7 +147,35 @@ def create_fold2_app(
 
     @app.get("/healthz")
     def health() -> dict[str, object]:
-        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "test_time_augmentation_enabled": not disable_tta, "devices": device_options()}
+        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "MRI_T2_RESEARCH_DEPLOYMENT" if mri_release else "MRI_T2_DEVELOPMENT_REVIEW_ONLY" if mri_review else "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "test_time_augmentation_enabled": not disable_tta, "devices": device_options(), "default_modality": "MRI_T2" if mri_review else "CT", "development_review_only": mri_review and not mri_release, "mri_research_release": mri_release}
+
+    @app.get("/api/models")
+    def models(modality: str = "CT") -> dict[str, object]:
+        try:
+            catalog = model_catalog(modality=modality, interface="web",
+                                    nnunet_ready=configured_error is None,
+                                    nnunet_error=configured_error, contract=contract)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if mri_review:
+            for record in catalog:
+                record['available'] = modality == 'MRI_T2' and configured_error is None and (record['id'] == 'nnunet' or record['id'] == 'totalsegmentator' and total_adapter_ready())
+                record['reason'] = ('Verified MRI T2 development review only; general uploads and release selection remain pending.'
+                                    if record['available'] else configured_error or 'Not configured on this MRI development-review server.')
+                if record['id'] == 'totalsegmentator' and record['available']:
+                    record['reason'] = 'MRI development review: TotalSegmentator 2.18.0 total_mr, standard resolution, full scan. Weights may download on first run; pretraining overlap is unknown.'
+                if record['available']:
+                    record['devices'] = ('cpu', 'cuda')
+                    record['binding'] = {key: contract.get(key) for key in ('fold', 'trainer', 'planned_training_epochs', 'checkpoint_final_sha256', 'target_mapping_version')}
+                    if record['id'] == 'totalsegmentator':
+                        record.pop('binding', None)
+                    record['review_only'] = not mri_release
+                    if mri_release:
+                        record['research_release'] = True
+                        record['reason'] = 'MRI T2 research inference. Training exposure of a general upload is unverified.'
+                        if record['id']=='nnunet': record['strategies']=['single','ensemble']
+        return {"schema_version": 1, "modality": modality, "models": catalog,
+                "devices": device_options(), "default_model": "nnunet"}
 
     @app.get("/api/results")
     def saved_results() -> list[dict[str, str]]:
@@ -180,8 +222,23 @@ def create_fold2_app(
         return {"status": "cancelling"}
 
     @app.post("/api/infer")
-    def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified"), tta: bool | None = Form(None), run_token: str | None = Form(None)) -> dict[str, object]:
+    def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified"), tta: bool | None = Form(None), run_token: str | None = Form(None), model: str = Form("nnunet"), modality: str = Form("CT"), totalseg_fast: bool = Form(False), inference_strategy: str = Form("single")) -> dict[str, object]:
         nonlocal active_run
+        try:
+            if mri_review:
+                if modality != 'MRI_T2' or model not in {'nnunet', 'totalsegmentator'} or (mode != 'verified' and not mri_release):
+                    raise ValueError('MRI development review requires a configured MRI adapter and verified development input; general inference is pending.')
+                if model == 'totalsegmentator' and (not total_adapter_ready() or totalseg_fast):
+                    raise ValueError('MRI comparator requires TotalSegmentator 2.18.0 and standard-resolution full-scan settings.')
+                if inference_strategy not in {'single','ensemble'} or (inference_strategy=='ensemble' and (not mri_release or model!='nnunet' or mode!='general')):
+                    raise ValueError('Three-fold ensemble is an MRI general research inference strategy, not held-out evaluation.')
+                from pansegai.inference.registry import get_model
+                selected_model = get_model(model, modality)
+            else:
+                selected_model = require_web_selection(model, modality)
+                if inference_strategy!='single': raise ValueError('CT ensemble is not configured on this server.')
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         if run_token is not None and not re.fullmatch(r"[a-f0-9-]{32,36}", run_token):
             raise HTTPException(400, "Invalid run token.")
         if not inference_lock.acquire(blocking=False):
@@ -191,10 +248,10 @@ def create_fold2_app(
             active_run = (run_token or uuid4().hex, cancellation)
         destination: Path | None = None
         try:
-            if configured_error is not None:
+            if (model == "nnunet" or mri_review) and configured_error is not None:
                 raise HTTPException(503, f"Model configuration is invalid: {configured_error}")
             try:
-                resolved_device = choose_device(requested_device if requested_device is not None else device, allow_mps=True)
+                resolved_device = choose_device(requested_device if requested_device is not None else device, allow_mps=model == "nnunet" and not mri_review)
             except (RuntimeError, ValueError) as exc:
                 raise HTTPException(400, str(exc)) from exc
             tta_enabled = not disable_tta if tta is None else tta
@@ -212,42 +269,71 @@ def create_fold2_app(
                 try:
                     cancellation.check()
                     validate_case_id(case_id)
+                    if model == "totalsegmentator" and not mri_review and mode != "general":
+                        raise ValueError("TotalSegmentator requires general upload mode; its pretraining exposure is unknown.")
                     if mode == "verified":
-                        verified = validate_fold2_demo_request(input_path=image_path, model_root=model_root, protocol_manifest=protocol_manifest, case_id=case_id)
+                        validator = validate_mri_review_request if mri_review else validate_fold2_demo_request
+                        verified = validator(input_path=image_path, model_root=model_root, protocol_manifest=protocol_manifest, case_id=case_id)
                         if reference_path is not None:
                             validate_fold2_demo_reference(reference_path, verified.manifest_row)
                         active_contract = verified.contract
-                        upload_context = {"mode": "verified", "training_exposure": "HELD_OUT_BY_FOLD_2", "dataset": "MSD Task07", "source_identity": "FROZEN_BYTE_MATCH"}
+                        upload_context = {"mode": "verified", "training_exposure": "HELD_OUT_BY_CONFIGURED_FOLD" if mri_review else "HELD_OUT_BY_FOLD_2", "dataset": "PanSegData MRI T2" if mri_review else "MSD Task07", "source_identity": "VERIFIED_DERIVED_BYTE_MATCH" if mri_review else "FROZEN_BYTE_MATCH", "fold": active_contract.get('fold'), "modality": modality, "development_review_only": mri_review and not mri_release, "mri_research_release": mri_release}
+                        if mri_review:
+                            if model == 'totalsegmentator':
+                                upload_context['training_exposure'] = 'UNKNOWN_PRETRAINING_EXPOSURE'
+                            upload_context['screening_flags'] = json.loads(verified.manifest_row.get('screening_flags', '[]'))
+                            upload_context['annotation_review'] = 'Screening eligibility retained; source-target interpretation may remain unresolved.'
                     elif mode == "general":
-                        active_contract = contract
-                        upload_context = classify_upload(image_path, case_id=case_id, original_filename=image.filename or "", protocol_manifest=protocol_manifest, contract=contract)
+                        active_contract = contract if model == "nnunet" else {"frozen_manifest_sha256": protocol_digest, "target_mapping": {"0": 0, "1": 1, "2": 1}, "target_mapping_version": "whole_pancreas_union_reference"}
+                        if mri_release:
+                            active_contract=contract
+                            upload_context=classify_mri_upload(image_path,case_id=case_id,protocol_manifest=protocol_manifest,contract=contract,strategy=inference_strategy)
+                        else:
+                            upload_context = classify_upload(image_path, case_id=case_id, original_filename=image.filename or "", protocol_manifest=protocol_manifest, contract=active_contract)
+                        if model == "totalsegmentator":
+                            upload_context["training_exposure"] = "UNKNOWN_PRETRAINING_EXPOSURE"
                     else:
                         raise ValueError("Upload mode must be general or verified.")
                     mapped_reference: Path | None = None
                     if reference_path is not None:
                         mapped_reference = map_reference_labels(reference_path=reference_path, image_path=image_path, target_mapping=dict(active_contract["target_mapping"]), output_path=scratch / "mapped_reference.nii.gz")
-                    upload_context["reference_identity"] = ("FROZEN_BYTE_MATCH" if mode == "verified" else "USER_SUPPLIED_GEOMETRY_AND_LABELS_CHECKED") if reference_path is not None else "NOT_PROVIDED"
-                    backend = NNUNetV2Backend(
+                    upload_context["reference_identity"] = ("VERIFIED_DERIVED_BYTE_MATCH" if mri_review and mode=="verified" else "FROZEN_BYTE_MATCH" if mode == "verified" else "USER_SUPPLIED_GEOMETRY_AND_LABELS_CHECKED") if reference_path is not None else "NOT_PROVIDED"
+                    backend_class = MRIReleaseBackend if mri_release else MRIReviewBackend if mri_review else NNUNetV2Backend
+                    backend = backend_class(
                         model_root,
+                        **({'policy_path':mri_release_policy,'strategy':inference_strategy} if mri_release else {}),
                         demo_case_id=case_id if mode == "verified" else None,
                         preprocessing_workers=preprocessing_workers,
                         export_workers=export_workers,
                         disable_tta=not tta_enabled,
                         cancellation=cancellation,
                     )
+                    if model == "totalsegmentator":
+                        backend = TotalSegmentatorBackend(fast=totalseg_fast, cancellation=cancellation, **({'task': 'total_mr'} if mri_review else {}))
                     prediction = scratch / "prediction.nii.gz"
-                    logging.getLogger("uvicorn.error").info("Starting fold-2 inference: case=%s device=%s tta=%s job=%s", case_id, resolved_device, tta_enabled, job_id)
+                    logging.getLogger("uvicorn.error").info("Starting inference: model=%s case=%s device=%s job=%s", model, case_id, resolved_device, job_id)
                     cancellation.check()
-                    run_inference(image_path, prediction, backend=backend, device=resolved_device)
+                    inference_options = {'modality': 'MRI_T2'} if mri_review else {}
+                    run_inference(image_path, prediction, backend=backend, device=resolved_device, **inference_options)
                     cancellation.check()
                     metadata_path = prediction.with_name("prediction.json")
                     run_metadata = json.loads(metadata_path.read_text())
+                    expected_checkpoint = active_contract.get("checkpoint_final_sha256") if model == 'nnunet' and inference_strategy=="single" else None
+                    if expected_checkpoint and (run_metadata.get("backend") or {}).get("checkpoint_sha256") != expected_checkpoint:
+                        raise ValueError("Inference checkpoint differs from the selected registry binding. Reload the model configuration before running again.")
                     run_metadata["upload_context"] = upload_context
+                    run_metadata["model_selection"] = {"id": selected_model.id, "name": selected_model.name,
+                                                       "modality": modality, "stage": selected_model.stage,
+                                                       "checkpoint_sha256": active_contract.get("checkpoint_final_sha256") if model == 'nnunet' else None,
+                                                       "fold": active_contract.get("fold") if model == 'nnunet' else None}
+                    if mri_release and model=='nnunet':
+                        run_metadata['model_selection']['inference_strategy']=inference_strategy
+                        if inference_strategy=='ensemble': run_metadata['model_selection'].update(fold=None,checkpoint_sha256=None,folds=[0,1,2])
                     metadata_path.write_text(json.dumps(run_metadata, indent=2) + "\n")
-                    names = {1: "pancreas + tumour union"} if len(set(dict(active_contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"}
+                    names = {1: "whole pancreas"} if len(set(dict(active_contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"}
                     render_demo_views(image_path=image_path, prediction_path=prediction, reference_path=mapped_reference, output_dir=destination, title=f"PanSegAI | {active_contract['target_mapping_version']} | {case_id}", target_name=str(active_contract["target_mapping_version"]), label_names=names, run_metadata_path=prediction.with_name("prediction.json"))
                     cancellation.check()
-                    slice_stack = export_slice_stack(image_path, prediction, mapped_reference, destination)
+                    slice_stack = export_slice_stack(image_path, prediction, mapped_reference, destination, **({'modality': 'MRI_T2'} if mri_review else {}))
                     cancellation.check()
                     shutil.copy2(prediction, destination / "prediction.nii.gz")
                     shutil.copy2(prediction.with_name("prediction.json"), destination / "prediction.json")
@@ -273,7 +359,7 @@ def create_fold2_app(
                 cancellation.check()
                 (destination / "response.json").write_text(json.dumps(response, indent=2) + "\n")
                 active_run = None
-            logging.getLogger("uvicorn.error").info("Completed fold-2 inference: job=%s total_seconds=%s", job_id, response["runtime_seconds"])
+            logging.getLogger("uvicorn.error").info("Completed inference: job=%s total_seconds=%s", job_id, response["runtime_seconds"])
             return response
         except InferenceCancelled as exc:
             if destination is not None and destination.exists():

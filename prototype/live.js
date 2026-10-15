@@ -33,7 +33,7 @@ let currentStep = 'upload';
 function updateFlowNavigation() {
   const hasImage = Boolean($('#image').files?.length);
   $('#nextConfigure').disabled = busy || !hasImage;
-  setText('uploadSelection', hasImage ? 'CT selected · ready to configure' : 'Choose a CT to continue');
+  setText('uploadSelection', hasImage ? 'Scan selected · ready to configure' : 'Choose a scan to continue');
   $$('[data-step]').forEach(button => {
     const step = button.dataset.step;
     button.disabled = busy ? step !== 'run' : step === 'run' || (step === 'configure' && !hasImage) || (step === 'review' && !completedRun);
@@ -49,7 +49,7 @@ function goToStep(step, internal = false) {
   currentStep = step;
   document.documentElement.dataset.currentStep = step;
   $$('[data-panel]').forEach(panel => panel.hidden = panel.dataset.panel !== step);
-  setText('selectedFileSummary', ($('#image').files?.[0]?.name || 'No CT chosen') + ($('#reference').files?.length ? ' · reference included' : ' · no reference; prediction measurements only'));
+  setText('selectedFileSummary', ($('#image').files?.[0]?.name || 'No scan chosen') + ($('#reference').files?.length ? ' · reference included' : ' · no reference; prediction measurements only'));
   updateFlowNavigation();
   const heading = $('[data-panel="' + step + '"] h1');
   if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus({preventScroll: true}); }
@@ -85,7 +85,7 @@ profile.replaceChildren();
 $('#sliceValue').textContent = '—';
 $('#sliceTotal').textContent = '—';
 $$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
-$('#viewerSubtitle').textContent = 'No CT loaded · run inference or restore a saved result';
+$('#viewerSubtitle').textContent = 'No scan loaded · run inference or restore a saved result';
 
 function loadSliceImage(url) {
   return new Promise((resolve, reject) => {
@@ -116,7 +116,7 @@ async function setSlice(value) {
     sliceSlider.value = slice;
     $('#sliceValue').textContent = slice;
     $('#viewerSubtitle').textContent = `${sliceStack.case_id} · axial slice ${slice} of ${sliceStack.count}`;
-    $('#viewerBase').alt = `${sliceStack.case_id}, axial CT slice ${slice}`;
+    $('#viewerBase').alt = `${sliceStack.case_id}, axial ${sliceStack.modality === 'MRI_T2' ? 'MRI T2' : 'CT'} slice ${slice}`;
     $('#previousSlice').disabled = slice === 1;
     $('#nextSlice').disabled = slice === sliceStack.count;
     $$('.profile-bar').forEach(bar => bar.classList.toggle('selected', Number(bar.dataset.slice) === slice));
@@ -137,6 +137,7 @@ function updateLayers() {
 
 function mountSliceStack(stack, caseId) {
   sliceStack = {...stack, case_id: caseId};
+  setText('displayWindow', stack.modality === 'MRI_T2' ? 'MRI · 1–99% INTENSITY' : 'WINDOW 40 / 400 HU');
   sliceRequest++;
   sliceSlider.max = stack.count;
   sliceSlider.disabled = false;
@@ -203,7 +204,7 @@ $$('.viewer-tool').forEach((button) => {
     }
 
     if (action === 'window') {
-      showToast('CT display uses a fixed window: level 40 HU, width 400 HU.');
+      showToast(sliceStack?.modality === 'MRI_T2' ? 'MRI display uses the volume’s nonzero 1st–99th intensity percentiles. This affects display only.' : 'CT display uses a fixed window: level 40 HU, width 400 HU.');
     }
 
     if (action === 'fullscreen') {
@@ -254,8 +255,82 @@ $('#reference').addEventListener('change', () => {
   updateFileControl($('#reference'), '#referenceName', '#referenceControl');
 });
 
-$('#model').closest('.field').querySelector('.field-help').textContent =
-  'This server executes standard nnU-Net, fold 2, with the merged pancreas + tumour target. TotalSegmentator is not connected.';
+let modelCatalog = [];
+let modelRequest = 0;
+let runtimeDevices = null;
+let serverModalityInitialized = false;
+
+function updateModelSelection() {
+  const selected = modelCatalog.find(item => item.id === $('#model').value);
+  serverReady = Boolean(selected?.available);
+  setText('modelHeading', selected?.name || 'Choose a model');
+  setText('modelHelp', selected?.reason || 'No model is configured for this modality.');
+  const epochs = selected?.binding?.planned_training_epochs;
+  const isTotal = selected?.id === 'totalsegmentator';
+  const isMri = $('#modality').value === 'MRI_T2';
+  const cpuCudaOnly = isTotal || isMri;
+  const reviewOnly = Boolean(selected?.review_only);
+  const researchRelease = Boolean(selected?.research_release);
+  const strategy = $('#inferenceStrategy');
+  if (strategy) {
+    strategy.closest('.field').hidden = !selected?.strategies?.includes('ensemble');
+    strategy.disabled = busy || !serverReady || !researchRelease || isTotal;
+    if (!researchRelease || isTotal) strategy.value = 'single';
+  }
+  setText('modelBinding', selected?.binding ? `${isMri ? 'MRI T2' : 'CT'} · fold ${selected.binding.fold ?? 2}${epochs ? ' · ' + epochs + ' epochs' : ''} · ${reviewOnly ? 'development review' : 'frozen checkpoint'}` : 'Awaiting deployment');
+  setText('uploadModelScope', isMri ? (isTotal ? `MRI T2 / PRETRAINED COMPARATOR / ${researchRelease ? 'RESEARCH' : 'DEVELOPMENT REVIEW'}` : `MRI T2 / ${researchRelease ? 'RESEARCH INFERENCE' : 'DEVELOPMENT REVIEW'} / FOLD ${selected?.binding?.fold ?? 'PENDING'}`) : 'PANCREAS INTELLIGENCE / CT');
+  $('#uploadMode').querySelector('option[value="general"]').textContent = isMri ? (researchRelease ? 'General MRI T2 upload' : 'General MRI upload · pending') : 'General CT upload';
+  $('#uploadMode').querySelector('option[value="verified"]').textContent = isMri ? 'Verified held-out development review' : 'Verified held-out evaluation';
+  setText('imageLabel', isMri ? 'Open your MRI T2 volume' : 'Open your CT volume');
+  setText('imageHelp', isMri && researchRelease ? '3D T2 NIfTI only. Confirm that your scan is T2-weighted. Other sequences, DICOM and 4D images are unsupported.' : isMri ? '3D T2 NIfTI only. This development-review server accepts verified derived scans, not general MRI uploads. DICOM, other MRI sequences and 4D scans are unsupported.' : 'Choose .nii or .nii.gz. 3D CT in Hounsfield units only; DICOM, MRI and 4D scans are unsupported.');
+  setText('referenceHelp', isMri ? 'Optional matching binary reference: 0 background, 1 pancreas. No CT label-2 merging. Prediction measurements appear without a reference; comparison scores show Not evaluated.' : 'Same scan and geometry. Labels 0/1/2 or binary whole pancreas. Without a reference, prediction measurements still appear; comparison scores show Not evaluated.');
+  setText('uploadIntro', isMri ? 'Your MRI T2. A new perspective.' : 'Your CT. A new perspective.');
+  if (runtimeDevices) {
+    const prior = $('#device').value;
+    configureDevices({...runtimeDevices, device: prior, ready: serverReady,
+      devices: runtimeDevices.devices.filter(item => !cpuCudaOnly || item.value !== 'mps').map(item => cpuCudaOnly && item.value === 'auto' ? {
+        ...item, label:'Automatic · CUDA or CPU',
+        available: runtimeDevices.devices.some(device => ['cuda', 'cpu'].includes(device.value) && device.available),
+        resolved: runtimeDevices.devices.find(device => device.value === 'cuda' && device.available) ? 'cuda' : 'cpu',
+      } : item)});
+  }
+  $('#tta').closest('.field').hidden = isTotal;
+  document.querySelector('.tradeoff-comparison').hidden = isTotal || isMri;
+  document.querySelector('.comparison-note').hidden = isTotal || isMri;
+  $('#totalsegSettings').hidden = !isTotal || isMri;
+  if (isTotal && isMri) $('#totalsegFast').value = 'false';
+  $('#totalsegFast').disabled = !serverReady || busy || !isTotal;
+  $('#uploadMode').querySelector('option[value="verified"]').disabled = isTotal && !isMri;
+  $('#uploadMode').querySelector('option[value="general"]').disabled = reviewOnly;
+  if (reviewOnly) { $('#uploadMode').value = 'verified'; setText('caseHelp', isTotal ? 'Enter an allowlisted MRI development case ID. Upstream pretraining exposure is unknown; general MRI uploads remain pending.' : 'Enter the verified MRI development case ID held out by this configured fold. General MRI uploads remain pending.'); }
+  if ((isTotal && !isMri) || researchRelease) { $('#uploadMode').value = 'general'; setText('caseHelp', 'Choose a scan name. Training exposure of an unfamiliar upload is unverified.'); }
+  if (isTotal) setText('modelBinding', `${isMri ? 'MRI T2 · full scan' : 'CT'} · upstream pretrained · training overlap unknown`);
+  $('#tta').disabled = !serverReady || busy || isTotal;
+  $('#device').disabled = !serverReady || busy;
+  run.disabled = !serverReady || busy;
+  if (!busy) setHealth(serverReady ? 'ready' : 'bad', selected?.reason || 'Model unavailable.');
+}
+
+function configureModels(data) {
+  modelCatalog = data.models || [];
+  const select = $('#model');
+  const previous = select.value;
+  select.replaceChildren();
+  for (const item of modelCatalog) {
+    const option = document.createElement('option');
+    option.value = item.id;
+    option.textContent = item.name + (item.stage === 'experimental' ? ' · experimental' : '') + (item.available ? '' : ' · pending');
+    // Pending entries can be inspected, but the server refuses execution.
+    select.appendChild(option);
+  }
+  select.value = modelCatalog.some(item => item.id === previous) ? previous : data.default_model;
+  select.disabled = busy || modelCatalog.length === 0;
+  setText('modalityHelp', data.modality === 'MRI_T2' ? (modelCatalog.some(item => item.review_only) ? 'MRI T2 development review only; final deployment selection is pending.' : modelCatalog.some(item => item.research_release) ? 'MRI T2 research inference. General upload identity and training exposure are unverified.' : 'MRI T2 integration is pending. The CT model will not be used for MRI.') : 'CT adapter configured for whole-pancreas segmentation.');
+  updateModelSelection();
+}
+
+$('#model').addEventListener('change', updateModelSelection);
+$('#modality').addEventListener('change', preflight);
 
 // ---------------------------------------------------------------------------
 // Backend preflight and inference lifecycle
@@ -292,36 +367,47 @@ function configureDevices(data) {
   select.disabled = !data.ready || !available.length;
   function describe() {
     const selected = data.devices.find(item => item.value === select.value);
-    help.textContent = `Runs on the server. ${selected?.resolved ? 'Selected runtime: ' + selected.resolved + '.' : ''}`;
+    help.textContent = `Runs on the server. ${selected?.resolved ? 'Selected runtime: ' + selected.resolved + '.' : ''}${selected?.resolved === 'cpu' ? ' CPU runs may take substantially longer.' : ''}`;
   }
   select.onchange = describe;
   describe();
 }
 
 async function preflight() {
+  const request = ++modelRequest;
+  serverReady = false;
+  run.disabled = true;
+  $('#model').disabled = true;
   try {
     const response = await fetch(API_BASE + '/healthz');
     const data = await response.json();
+    if (!serverModalityInitialized) { $('#modality').value = data.default_modality || 'CT'; serverModalityInitialized = true; }
+    const modelsResponse = await fetch(API_BASE + '/api/models?modality=' + encodeURIComponent($('#modality').value));
+    if (!modelsResponse.ok) throw new Error('Model registry unavailable.');
+    const models = await modelsResponse.json();
+    if (request !== modelRequest || busy) return;
+    runtimeDevices = data;
     configureDevices(data);
     $('#tta').value = data.test_time_augmentation_enabled === false ? 'false' : 'true';
     $('#tta').disabled = !data.ready || busy;
     describeTta();
-    serverReady = Boolean(data.ready);
+    configureModels(models);
     run.disabled = !serverReady || busy;
 
-    if (data.ready) {
+    if (serverReady) {
       setHealth(
         'ready',
-        'Model ready. Choose general upload or verified held-out evaluation.',
+        modelCatalog.find(item => item.id === $('#model').value)?.reason || 'Model ready.',
       );
       run.disabled = busy;
     } else {
       setHealth(
         'bad',
-        data.error || 'The local model bundle is not ready.',
+        modelCatalog.find(item => item.id === $('#model').value)?.reason || data.error || 'The local model bundle is not ready.',
       );
     }
   } catch (error) {
+    if (request !== modelRequest) return;
     serverReady = false;
     run.disabled = true;
     setHealth('bad', 'Backend unavailable. Start the PanSegAI local server, then refresh this page.');
@@ -357,7 +443,7 @@ function showServerResult(data) {
   const saved = data.result_kind !== "fresh";
   const backend = data.provenance?.backend || {};
   const context = data.upload_context || data.provenance?.upload_context || {};
-  const exposure = {HELD_OUT_BY_FOLD_2: 'Held out by fold 2', SEEN_BY_FOLD_2: 'Seen in fold-2 training', UNKNOWN: 'Unknown — unseen status not verified'}[context.training_exposure] || 'Not recorded';
+  const exposure = {HELD_OUT_BY_CONFIGURED_FOLD: `Held out by fold ${context.fold ?? backend.fold ?? 'not recorded'}`, HELD_OUT_BY_FOLD_2: 'Held out by fold 2', SEEN_BY_FOLD_2: 'Seen in fold-2 training', HELD_OUT_BY_FOLD_0: 'Held out by fold 0', TWO_MEMBERS_TRAINED_ON_CASE: 'Two ensemble members trained on this case · not held-out evaluation', UNVERIFIED_TRAINING_EXPOSURE: 'Unknown — unseen status not verified', UNKNOWN_PRETRAINING_EXPOSURE: 'Unknown pretraining overlap', UNKNOWN: 'Unknown — unseen status not verified'}[context.training_exposure] || 'Not recorded';
   for (const id of ['topExposure', 'metadataExposure']) setText(id, exposure);
   for (const id of ['topDataset', 'metadataDataset']) setText(id, context.dataset || 'Not recorded');
 
@@ -365,11 +451,15 @@ function showServerResult(data) {
   setText('resultBadge', saved ? 'SAVED RESULT · NO NEW INFERENCE' : 'FRESH INFERENCE COMPLETE');
   setText('runCheckpoint', backend.checkpoint || 'Not recorded');
   setText('runDevice', data.device || 'Not recorded');
-  const ttaLabel = backend.test_time_augmentation_enabled === true ? 'On · full augmentation' : backend.test_time_augmentation_enabled === false ? 'Off · faster inference' : 'Not recorded';
+  const ttaLabel = backend.name === 'totalsegmentator' ? (backend.settings?.task === 'total_mr' ? 'Standard resolution · full MRI scan' : backend.settings?.fast ? 'Fast · coarser resolution' : 'Standard resolution') : backend.test_time_augmentation_enabled === true ? 'On · full augmentation' : backend.test_time_augmentation_enabled === false ? 'Off · faster inference' : 'Not recorded';
   setText('runTta', ttaLabel);
   setText('runtime', data.runtime_seconds != null ? formatNumber(data.runtime_seconds, 1) + ' s (total)' : 'Not recorded');
-  setText('selectedLane', 'Standard nnU-Net · fold 2');
-  setText('topModel', 'Standard nnU-Net / Fold 2');
+  const selection = data.provenance?.model_selection;
+  const recordedName = selection?.name || 'Standard nnU-Net';
+  const isEnsemble = selection?.inference_strategy === 'ensemble' || backend.inference_strategy === 'ensemble';
+  const recordedFold = selection?.id === 'totalsegmentator' || isEnsemble ? null : selection?.fold ?? backend.fold ?? 2;
+  setText('selectedLane', isEnsemble ? `${recordedName} · ensemble folds ${(selection?.folds || [0,1,2]).join(', ')}` : recordedFold === null ? `${recordedName} · upstream pretrained` : `${recordedName} · fold ${recordedFold}`);
+  setText('topModel', isEnsemble ? `${recordedName} / Three-fold ensemble` : recordedFold === null ? recordedName : `${recordedName} / Fold ${recordedFold}`);
   setText('segmentation-title', data.case_id);
   for (const [id, url] of [['maskDownload', data.mask], ['metadataDownload', data.metadata]]) {
     const link = $('#' + id); link.hidden = !url; if (url) link.href = API_BASE + url;
@@ -397,8 +487,8 @@ function showServerResult(data) {
   setText('largestFp', formatMillilitres(metrics.largest_false_positive_component_ml));
   setText('largestFn', formatMillilitres(metrics.largest_false_negative_component_ml));
   setText('metadataCase', data.case_id);
-  setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh fold-2 result. ') + (hasReference ? 'Whole-volume pancreas + tumour union metrics.' : 'No reference supplied. Prediction measurements are available; comparison metrics are not evaluated.'));
-  setText('percentile', $('#percentile').textContent + ' ' + exposure + '. Augmentation: ' + ttaLabel + (context.mode === 'general' && hasReference ? '. Reference supplied by user; identity unverified.' : '.'));
+  setText('percentile', (saved ? 'Restored saved result. ' : 'Fresh inference result. ') + (hasReference ? (selection?.modality === 'MRI_T2' ? 'Whole-volume source-pancreas reference metrics.' : 'Whole-volume pancreas metrics.') : 'No reference supplied. Prediction measurements are available; comparison metrics are not evaluated.'));
+  setText('percentile', $('#percentile').textContent + ' ' + exposure + '. Inference setting: ' + ttaLabel + (context.mode === 'general' && hasReference ? '. Reference supplied by user; identity unverified.' : '.'));
   setHealth('ready', saved ? 'Saved result restored. No new inference performed.' : `Inference and evidence generation completed${data.device ? ' on ' + data.device : ''}.`);
 
   if (data.slice_stack) {
@@ -432,9 +522,9 @@ function clearResult() {
   $$('.range-markers span').filter((_, index) => index !== 1).forEach(el => el.textContent = '—');
   setText('metricState', 'No result'); setText('resultBadge', 'NO RESULT LOADED');
   for (const id of ['topExposure', 'metadataExposure', 'topDataset', 'metadataDataset']) setText(id, 'Not established');
-  setText('segmentation-title', 'CT segmentation');
-  setText('percentile', 'Upload a CT or restore a saved result.');
-  setText('viewerSubtitle', 'No CT loaded');
+  setText('segmentation-title', 'Pancreas segmentation');
+  setText('percentile', 'Upload a scan or restore a saved result.');
+  setText('viewerSubtitle', 'No scan loaded');
 }
 
 async function refreshSavedResults() {
@@ -469,14 +559,16 @@ $('#form').addEventListener('submit', async (event) => {
   const formData = new FormData(event.currentTarget);
   activeRunToken = crypto.randomUUID();
   formData.set('run_token', activeRunToken);
+  formData.set('inference_strategy', $('#inferenceStrategy')?.value || 'single');
   cancelRequested = false;
   $('#cancelRun').disabled = true;
   $('#cancelRun').textContent = 'Waiting for upload…';
   setText('cancelStatus', 'Cancellation becomes available when the server receives the upload.');
   clearResult(); busy = true; run.disabled = true;
-  for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode', 'tta']) $('#' + id).disabled = true;
+  if ($('#inferenceStrategy')) $('#inferenceStrategy').disabled = true;
+  for (const id of ['image', 'reference', 'device', 'restoreResult', 'case', 'uploadMode', 'tta', 'model', 'modality', 'totalsegFast']) $('#' + id).disabled = true;
   loadingPanel.hidden = false;
-  setText('runningSummary', $('#case').value + ' · ' + ($('#tta').value === 'true' ? 'Full augmentation' : 'Faster inference') + ' · ' + $('#device').selectedOptions[0].textContent);
+  setText('runningSummary', $('#case').value + ' · ' + ($('#model').value === 'totalsegmentator' ? ($('#totalsegFast').value === 'true' ? 'Fast resolution' : 'Standard resolution') : ($('#tta').value === 'true' ? 'Full augmentation' : 'Faster inference')) + ' · ' + $('#device').selectedOptions[0].textContent);
   goToStep('run', true);
   setText('resultBadge', 'INFERENCE RUNNING');
   setHealth('ready', 'Request submitted. Inference can take many minutes; keep this tab open.');
@@ -516,7 +608,8 @@ $('#form').addEventListener('submit', async (event) => {
     clearInterval(timer); clearInterval(cancellationPoll); activeRunToken = null; busy = false; loadingPanel.hidden = true;
     $('#image').disabled = false; $('#reference').disabled = false;
     $('#case').disabled = false; $('#uploadMode').disabled = false;
-    $('#tta').disabled = !serverReady;
+    $('#modality').disabled = false; $('#model').disabled = false;
+    updateModelSelection();
     $('#device').disabled = !serverReady; run.disabled = !serverReady;
     goToStep(completedRun ? 'review' : 'configure', true);
     refreshSavedResults();
@@ -541,7 +634,7 @@ $('#exportButton').addEventListener('click', () => {
 
 $('#uploadMode').addEventListener('change', () => {
   const verified = $('#uploadMode').value === 'verified';
-  setText('caseHelp', verified ? 'Enter the exact frozen development case ID. Image hash and fold-2 held-out membership must match.' : 'A display label, not proof of dataset membership or unseen status.');
+  setText('caseHelp', verified ? 'Enter the exact frozen development case ID. Image hash and configured held-out fold membership must match.' : 'A display label, not proof of dataset membership or unseen status.');
 });
 clearResult();
 preflight();

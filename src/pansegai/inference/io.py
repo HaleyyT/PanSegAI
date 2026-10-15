@@ -10,7 +10,7 @@ import numpy as np
 from pansegai.evaluation.geometry import validate_nifti_geometry
 
 
-def load_ct_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
+def load_nifti_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
     """Read a real-valued 3D NIfTI image with valid spatial geometry.
 
     These checks do not establish that an image is actually a CT scan.
@@ -61,6 +61,20 @@ def load_ct_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
     if not np.isfinite(data).all():
         raise ValueError("Input voxels contain NaN or infinite values.")
 
+    return image
+
+
+def load_ct_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
+    """Validated 3D volume; modality is declared, not inferred from intensities."""
+    return load_nifti_image(path)
+
+
+def load_mri_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
+    """MRI T2 numeric/geometry validation, without HU checks or intensity scaling."""
+    image = load_nifti_image(path)
+    data = np.asanyarray(image.dataobj)
+    if float(np.max(data)) <= float(np.min(data)):
+        raise ValueError("MRI image must have a nonconstant intensity range.")
     return image
 
 

@@ -78,13 +78,37 @@ class InferenceBackend(Protocol):
 
 @dataclass(frozen=True)
 class TotalSegmentatorBackend:
-    """Pancreas prediction using upstream pretrained CT weights."""
+    """Pancreas prediction using the explicitly selected upstream CT/MRI task."""
 
     fast: bool = False
+    cancellation: RunCancellation | None = None
+    task: str = 'total'
 
     def predict(self, image: NiftiImage, *, device: str) -> BackendResult:
+        if self.task not in {'total', 'total_mr'}:
+            raise ValueError('TotalSegmentator task must be total (CT) or total_mr (MRI).')
+        if self.task == 'total_mr' and self.fast:
+            raise ValueError('MRI review uses standard-resolution total_mr with full-scan inference; --fast is not part of this binding.')
         if device not in {"cpu", "cuda"}:
             raise ValueError("TotalSegmentator supports only 'cpu' or 'cuda'; use nnU-Net for 'mps'.")
+
+        if self.cancellation is not None:
+            with TemporaryDirectory(prefix="pansegai-ts-worker-") as directory:
+                root = Path(directory)
+                nib.save(image, root / "image.nii.gz")
+                args = [sys.executable, "-m", "pansegai.inference.total_worker", str(root), device]
+                if self.task == 'total_mr':
+                    args.extend(['--task', 'total_mr'])
+                if self.fast:
+                    args.append("--fast")
+                try:
+                    self.cancellation.run(args, env=os.environ.copy())
+                except subprocess.CalledProcessError as exc:
+                    raise RuntimeError("TotalSegmentator worker failed: " + (exc.stderr or exc.stdout or str(exc))[-3000:]) from exc
+                self.cancellation.check()
+                saved = nib.load(root / "mask.nii.gz")
+                mask = saved.__class__(np.asanyarray(saved.dataobj).copy(), saved.affine.copy(), saved.header.copy())
+                return BackendResult(mask, json.loads((root / "backend.json").read_text()))
 
         # Load optional dependencies only when prediction is requested.
         try:
@@ -96,12 +120,15 @@ class TotalSegmentatorBackend:
         except ImportError as exc:
             raise RuntimeError("Could not import the TotalSegmentator backend. " "Install it with: python -m pip install -e '.[inference]'. " f"Details: {exc}") from exc
 
+        if backend_version != "2.18.0":
+            raise RuntimeError(f"TotalSegmentator 2.18.0 is required; installed version is {backend_version}.")
+
         if ((device == "cuda") and (not torch.cuda.is_available())):
             raise RuntimeError("CUDA was requested, but PyTorch cannot access a CUDA device. Check the GPU environment or select --device cpu.")
 
         # TotalSegmentator calls its CUDA device option 'gpu'.
         api_device = "gpu" if (device == "cuda") else "cpu"
-        settings = {"task": "total", "roi_subset": ["pancreas"], "fast": self.fast, "fastest": False, "ml": False, "device": api_device, "robust_crop": False, "preview": False, "statistics": False, "nr_thr_resamp": 1, "nr_thr_saving": 1,}
+        settings = {"task": self.task, "roi_subset": None if self.task == 'total_mr' else ["pancreas"], "fast": self.fast, "fastest": False, "ml": False, "device": api_device, "robust_crop": False, "preview": False, "statistics": False, "nr_thr_resamp": 1, "nr_thr_saving": 1,}
 
         with TemporaryDirectory(prefix="pansegai-totalseg-") as directory:
             output_dir = Path(directory)
@@ -122,7 +149,7 @@ class TotalSegmentatorBackend:
             # Load the mask into memory before removing its temporary file.
             mask = saved_mask.__class__(np.asanyarray(saved_mask.dataobj).copy(), saved_mask.affine.copy(), saved_mask.header.copy(),)
 
-        return BackendResult(mask=mask, provenance={"name": "totalsegmentator", "package_version": backend_version, "model": "TotalSegmentator/total", "weights_source": "upstream_pretrained", "requested_device": device, "torch_version": str(torch.__version__), "settings": settings,},)
+        return BackendResult(mask=mask, provenance={"name": "totalsegmentator", "package_version": backend_version, "model": f"TotalSegmentator/{self.task}", "modality": "MRI_T2" if self.task == 'total_mr' else "CT", "weights_source": "upstream_pretrained", "requested_device": device, "torch_version": str(torch.__version__), "settings": settings,},)
 
 
 def _sha256_file(path: Path) -> str:
@@ -304,9 +331,10 @@ class NNUNetV2Backend:
             allowed_labels=labels,
             provenance={
                 "name": "nnunetv2",
-                "model": "frozen_development_fold_2",
+                "model": f"frozen_development_fold_{contract['fold']}",
+                "modality": contract.get("modality", "CT"),
                 "bundle_root": str(root),
-                "run_contract": str(root / "fold_2_run_contract.json"),
+                "run_contract": str(self.bundle_root / ("mri_review_contract.json" if contract.get("modality") == "MRI_T2" else "fold_2_run_contract.json")),
                 "target_mapping_version": contract.get("target_mapping_version"),
                 "target_mapping": contract["target_mapping"],
                 "dataset_id": contract["dataset_id"],
@@ -320,7 +348,7 @@ class NNUNetV2Backend:
                 "export_workers": self.export_workers,
                 "mps_cpu_fallback_enabled": device == "mps",
                 "test_time_augmentation_enabled": not self.disable_tta,
-                "warning": "Development fold-2 demonstration checkpoint; not a locked-test or final model result.",
+                "warning": "Development review checkpoint; not a locked-test or final release result.",
                 "demo_case_id": self.demo_case_id,
             },
         )
