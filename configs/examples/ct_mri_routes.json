@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "default_modality": "CT",
+  "routes": {
+    "CT": {
+      "model_bundle": "../../assets/ct/model",
+      "protocol_manifest": "../../assets/ct/manifest.csv",
+      "device": "cpu",
+      "disable_tta": false
+    },
+    "MRI_T2": {
+      "model_bundle": "../../assets/mri/fold_0",
+      "protocol_manifest": "../../assets/mri/manifest.csv",
+      "mri_release_policy": "../../assets/mri/mri_release_policy.json",
+      "device": "cpu",
+      "disable_tta": true
+    }
+  }
+}

@@ -34,10 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     infer = commands.add_parser("infer", help="Segment the pancreas in CT or verified MRI T2 development NIfTI.", description="Run pancreas segmentation using a selected inference backend.", formatter_class=argparse.ArgumentDefaultsHelpFormatter,)
     infer.add_argument("--input", type=Path, required=True, help="Input 3D CT or verified MRI T2 review image (.nii or .nii.gz).",)
-    infer.add_argument("--output", type=Path, required=True, help="Output label map (.nii or .nii.gz), with run JSON saved alongside it.",)
+    destination=infer.add_mutually_exclusive_group(required=True)
+    destination.add_argument("--output", type=Path, help="Output label map (.nii or .nii.gz), with run JSON saved alongside it.")
+    destination.add_argument("--out", dest="output_dir", type=Path, help="Create an output directory containing a named pancreas mask, metadata and optional comparison report.")
     infer.add_argument("--backend", choices=["totalsegmentator", "nnunetv2"], help="Legacy backend option; defaults to TotalSegmentator when --model is omitted.",)
     infer.add_argument("--model", choices=["pansegai", "nnunet", "totalsegmentator"], help="Registered model; pending models are refused, with no fallback.")
-    infer.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT", help="Actual scan modality; MRI deployment is pending.")
+    infer.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT", help="Declared scan modality; MRI requires an explicit verified review or research policy.")
     models = commands.add_parser("models", help="Show registered models, modality, device support and deployment readiness.")
     models.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT")
     models.add_argument("--model-bundle", type=Path, help="Optional guarded CT fold-2 bundle to verify.")
@@ -90,6 +92,17 @@ def build_parser() -> argparse.ArgumentParser:
     mri_server.add_argument('--export-workers', type=int, default=1)
     mri_server.add_argument('--enable-tta', action='store_true')
     mri_server.add_argument('--disable-tta', action='store_true')
+    routed=commands.add_parser('serve',help='Serve one UI with configured CT and MRI model routes.')
+    routed.add_argument('--config',type=Path,required=True)
+    routed.add_argument('--output-root',type=Path,default=Path('demo_outputs'))
+    routed.add_argument('--host',default='127.0.0.1')
+    routed.add_argument('--port',type=int,default=8020)
+    verify=commands.add_parser('verify-run',help='Verify saved output identity/geometry, runtime budget and optional CPU/CUDA consistency.')
+    verify.add_argument('--metadata',type=Path,required=True)
+    verify.add_argument('--comparison-run',type=Path,help='Metadata from the same model/input/settings on the other CPU/CUDA device.')
+    verify.add_argument('--max-runtime-seconds',type=float)
+    verify.add_argument('--minimum-mask-dice',type=float,default=0.999)
+    verify.add_argument('--output',type=Path,required=True,help='New JSON verification report; existing files are not replaced.')
     from pansegai.cli.demo import add_commands
     add_commands(commands)
 
@@ -123,6 +136,18 @@ def _run_infer(arguments: argparse.Namespace) -> int:
     backend: TotalSegmentatorBackend | NNUNetV2Backend
 
     try:
+        if getattr(arguments,'output_dir',None) is not None:
+            folder=arguments.output_dir.expanduser().resolve()
+            if folder==arguments.input.expanduser().resolve(): raise ValueError('--out cannot be the input image.')
+            if folder.exists() and not folder.is_dir(): raise ValueError('--out must be a directory.')
+            if not arguments.input.expanduser().is_file(): raise ValueError(f'Input image does not exist: {arguments.input}')
+            name=arguments.input.name
+            if not name.lower().endswith(('.nii','.nii.gz')): raise ValueError('Input must be a .nii or .nii.gz file.')
+            stem=name[:-7] if name.lower().endswith('.nii.gz') else name[:-4]
+            folder.mkdir(parents=True,exist_ok=True)
+            arguments.output=folder/(stem+'_pancreas.nii.gz')
+            if arguments.reference is not None and arguments.overlay_dir is None:
+                arguments.overlay_dir=folder/(stem+'_report')
         model_id = arguments.model or ("nnunet" if arguments.backend == "nnunetv2" else "totalsegmentator")
         selected_model = get_model(model_id, arguments.modality)
         if arguments.backend and selected_model.backend != arguments.backend:
@@ -212,7 +237,7 @@ def _run_infer(arguments: argparse.Namespace) -> int:
         if arguments.overlay_dir is not None:
             # Matplotlib is optional at inference startup. Import it only when
             # the user actually asks for a visual evidence report.
-            from pansegai.inference.demo import map_reference_labels, per_class_dice, render_demo_views
+            from pansegai.inference.demo import map_reference_labels, per_class_dice, render_demo_views, live_binary_metrics
             label_names = ({1: "pancreas"} if contract is None or len(set(dict(contract["target_mapping"]).values())) == 2 else {1: "pancreas", 2: "tumour"})
             with TemporaryDirectory(prefix="pansegai-demo-reference-") as temporary:
                 mapped_reference = None
@@ -220,8 +245,13 @@ def _run_infer(arguments: argparse.Namespace) -> int:
                     mapped_reference = map_reference_labels(reference_path=arguments.reference, image_path=arguments.input, target_mapping=dict(contract["target_mapping"]) if contract else {"0": 0, "1": 1, "2": 1}, output_path=Path(temporary) / "reference.nii.gz")
                 report = render_demo_views(image_path=arguments.input, prediction_path=artifacts.mask_path, reference_path=mapped_reference, output_dir=arguments.overlay_dir, title=f"PanSegAI | {arguments.backend} | {arguments.demo_case_id or arguments.input.stem}", target_name=str(contract.get("target_mapping_version")) if contract else "TotalSegmentator pancreas", label_names=label_names, run_metadata_path=artifacts.metadata_path)
                 if mapped_reference is not None:
-                    metrics = per_class_dice(artifacts.mask_path, mapped_reference, backend_result_labels(backend))
+                    metrics = {**live_binary_metrics(artifacts.mask_path,mapped_reference), **per_class_dice(artifacts.mask_path, mapped_reference, backend_result_labels(backend))}
                     (report.output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+                    completed=json.loads(artifacts.metadata_path.read_text())
+                    completed['comparison_status']='EVALUATED'
+                    completed['comparison_metrics']=metrics
+                    completed['comparison_report']=str(report.output_dir/'metrics.json')
+                    artifacts.metadata_path.write_text(json.dumps(completed,indent=2)+'\n')
 
     except KeyboardInterrupt:
         print('Inference cancelled; model workers were stopped.', file=sys.stderr)
@@ -235,6 +265,18 @@ def _run_infer(arguments: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    if artifacts.metadata_path.is_file():
+        completed=json.loads(artifacts.metadata_path.read_text())
+        measurements=completed.get('prediction_measurements',{})
+        if measurements:
+            print(f"Predicted pancreas volume: {measurements['prediction_volume_ml']:.2f} mL")
+            print(f"Foreground voxels: {measurements['predicted_foreground_voxels']} · components: {measurements['predicted_component_count']}")
+        if arguments.reference is None:print('Comparison metrics: Not evaluated (no reference supplied).')
+        elif arguments.overlay_dir is not None:
+            metric_file=arguments.overlay_dir/'metrics.json'
+            if metric_file.is_file():
+                values=json.loads(metric_file.read_text())
+                print('Comparison metrics: '+json.dumps({key:values.get(key) for key in ['dice','iou','precision','recall','hd95_mm']},allow_nan=False))
     print("Inference completed successfully.")
     print(f"Mask: {artifacts.mask_path}")
     print(f"Metadata: {artifacts.metadata_path}")
@@ -383,7 +425,32 @@ def _run_visualize(arguments: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
     parser = build_parser()
-    arguments = parser.parse_args(argv)
+    tokens=list(sys.argv[1:] if argv is None else argv)
+    known={'infer','models','serve','verify-run','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
+    if tokens and not tokens[0].startswith('-') and tokens[0] not in known:
+        if tokens[0].lower().endswith(('.nii','.nii.gz')) or Path(tokens[0]).exists():
+            tokens=['infer','--input',tokens[0],*tokens[1:]]
+    arguments = parser.parse_args(tokens)
+    if arguments.command=='serve':
+        try:
+            import uvicorn
+            from pansegai.web.routing import create_routed_app
+            app=create_routed_app(arguments.config,output_root=arguments.output_root)
+            uvicorn.run(app,host=arguments.host,port=arguments.port)
+            return 0
+        except (OSError,ValueError,KeyError,TypeError,ImportError) as exc:
+            print(f'error: {exc}',file=sys.stderr);return 2
+    if arguments.command=='verify-run':
+        from pansegai.evaluation.acceptance import verify_saved_run
+        try:
+            report=verify_saved_run(arguments.metadata,comparison_metadata=arguments.comparison_run,max_runtime_seconds=arguments.max_runtime_seconds,minimum_mask_dice=arguments.minimum_mask_dice)
+            if arguments.output.exists(): raise ValueError('Verification report already exists; choose a new output.')
+            arguments.output.parent.mkdir(parents=True,exist_ok=True)
+            arguments.output.write_text(json.dumps(report,indent=2)+'\n')
+            print(f"{report['status']}: {arguments.output}")
+            return 0 if report['status']=='PASS' else 1
+        except (ValueError,OSError,KeyError,TypeError) as exc:
+            print(f'error: {exc}',file=sys.stderr);return 2
 
     if arguments.command == "models":
         contract, error = {}, None

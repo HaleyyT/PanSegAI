@@ -33,6 +33,7 @@ def _guarded_fixture(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
                 "run_scope": "FROZEN_DEVELOPMENT_OOF_FOLD",
                 "fold": 2,
                 "target_mapping_version": "target_v1",
+                "target_mapping": {"0":0,"1":1,"2":1},
                 "validation_relative_path": "validation",
             }
         ),
@@ -101,3 +102,10 @@ def test_rejects_modified_protocol_even_when_case_row_matches(tmp_path):
     with pytest.raises(ValueError, match='manifest hash'):
         validate_fold2_demo_request(input_path=image, model_root=model_root,
                                    protocol_manifest=manifest, case_id='pancreas_004')
+
+@pytest.mark.parametrize('mapping',[{'0':0,'1':1,'2':0},{'0':0,'1':1,'2':2}])
+def test_fold2_guard_rejects_unapproved_deployment_targets(tmp_path,mapping):
+    image,reference,model,manifest=_guarded_fixture(tmp_path)
+    p=model/'fold_2_run_contract.json';c=json.loads(p.read_text());c['target_mapping']=mapping;p.write_text(json.dumps(c))
+    with pytest.raises(ValueError,match='agreed pancreas'):
+        validate_fold2_demo_request(input_path=image,model_root=model,protocol_manifest=manifest,case_id='pancreas_004')

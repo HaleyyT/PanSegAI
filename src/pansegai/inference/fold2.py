@@ -43,6 +43,8 @@ def validate_fold2_demo_request(
     contract = json.loads(contract_path.read_text(encoding="utf-8"))
     if contract.get("status") != "PASS" or contract.get("run_scope") != "FROZEN_DEVELOPMENT_OOF_FOLD" or contract.get("fold") != 2:
         raise ValueError("nnU-Net bundle is not a passed frozen-development fold-2 run.")
+    if contract.get('target_mapping') != {'0':0,'1':1,'2':1}:
+        raise ValueError('CT deployment requires the agreed pancreas-plus-tumour union target.')
     validation = root / str(contract.get("validation_relative_path", "")) / f"{case_id}.nii.gz"
     if not validation.is_file():
         raise ValueError(f"{case_id} is not present among this fold-2 bundle's validation predictions.")

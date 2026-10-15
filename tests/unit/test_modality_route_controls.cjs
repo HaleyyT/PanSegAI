@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('prototype/live.js','utf8');
+const context=vm.createContext({});
+vm.runInContext(source.slice(source.indexOf('function apiBaseForModality'),source.indexOf('async function preflight')),context);
+assert.equal(context.apiBaseForModality('',{CT:'/ct',MRI_T2:'/mri'},'CT'),'/ct');
+assert.equal(context.apiBaseForModality('',{CT:'/ct',MRI_T2:'/mri'},'MRI_T2'),'/mri');
+assert.equal(context.apiBaseForModality('http://127.0.0.1:8020',null,'CT'),'http://127.0.0.1:8020');
+assert.throws(()=>context.apiBaseForModality('',{CT:'/ct'},'MRI_T2'));
+assert.throws(()=>context.apiBaseForModality('',{MRI_T2:'https://other.example/upload'},'MRI_T2'));
+console.log('PASS: explicit same-origin modality routing, no CT fallback and no external upload route');

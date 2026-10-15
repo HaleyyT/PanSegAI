@@ -228,6 +228,8 @@ class NNUNetV2Backend:
                 )
 
         mapping = contract["target_mapping"]
+        if mapping != {"0":0,"1":1,"2":1}:
+            raise ValueError('CT deployment requires the client-agreed whole-pancreas union: 0->0, 1->1, 2->1. Parenchyma-only and separate tumour outputs are unsupported.')
         if not isinstance(mapping, dict) or not mapping:
             raise ValueError("The nnU-Net target mapping must be a non-empty JSON object.")
         labels = {int(value) for value in mapping.values()}

@@ -8,7 +8,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 // The console runs from the FastAPI server on port 8020. It also supports the
 // static port-4173 preview during development by calling that local service.
-const API_BASE = window.location.port === '4173' ? 'http://127.0.0.1:8020' : '';
+const API_ORIGIN = window.location.port === '4173' ? 'http://127.0.0.1:8020' : '';
+let API_BASE = API_ORIGIN;
 let completedRun = null;
 let serverReady = false;
 let busy = false;
@@ -373,15 +374,27 @@ function configureDevices(data) {
   describe();
 }
 
+function apiBaseForModality(origin, routes, modality) {
+  if (!routes) return origin;
+  const expected = {CT:'/ct', MRI_T2:'/mri'}[modality];
+  if (!expected || routes[modality] !== expected) throw new Error('No supported route configured for this modality.');
+  return origin + expected;
+}
+
 async function preflight() {
   const request = ++modelRequest;
   serverReady = false;
   run.disabled = true;
   $('#model').disabled = true;
   try {
-    const response = await fetch(API_BASE + '/healthz');
-    const data = await response.json();
-    if (!serverModalityInitialized) { $('#modality').value = data.default_modality || 'CT'; serverModalityInitialized = true; }
+    const response = await fetch(API_ORIGIN + '/healthz');
+    if (!response.ok) throw new Error('Backend health unavailable.');
+    const rootHealth = await response.json();
+    if (request !== modelRequest || busy) return;
+    if (!serverModalityInitialized) { $('#modality').value = rootHealth.default_modality || 'CT'; serverModalityInitialized = true; }
+    const nextBase = apiBaseForModality(API_ORIGIN, rootHealth.modality_routes, $('#modality').value);
+    if (API_BASE !== nextBase) { clearResult(); API_BASE = nextBase; await refreshSavedResults(); }
+    const data = rootHealth.modality_routes ? await (await fetch(API_BASE + '/healthz')).json() : rootHealth;
     const modelsResponse = await fetch(API_BASE + '/api/models?modality=' + encodeURIComponent($('#modality').value));
     if (!modelsResponse.ok) throw new Error('Model registry unavailable.');
     const models = await modelsResponse.json();
@@ -637,8 +650,7 @@ $('#uploadMode').addEventListener('change', () => {
   setText('caseHelp', verified ? 'Enter the exact frozen development case ID. Image hash and configured held-out fold membership must match.' : 'A display label, not proof of dataset membership or unseen status.');
 });
 clearResult();
-preflight();
-refreshSavedResults();
+preflight().then(refreshSavedResults);
 
 function describeTta() {
   setText('ttaHelp', $('#tta').value === 'true' ? 'Combines mirrored predictions. Slower; may improve segmentation. Applies to the next run.' : 'Skips mirrored predictions to reduce computation; segmentation may be less accurate. Applies to the next run.');

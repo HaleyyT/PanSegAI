@@ -93,6 +93,7 @@ def create_fold2_app(
     disable_tta: bool = False,
     mri_review: bool = False,
     mri_release_policy: Path | None = None,
+    shared_inference_lock: object | None = None,
 ) -> FastAPI:
     """Create a one-model browser app; model selection is explicit at launch."""
     mri_release = mri_review and mri_release_policy is not None
@@ -114,7 +115,7 @@ def create_fold2_app(
     except (OSError, ValueError, RuntimeError) as exc:
         contract, configured_error = {}, str(exc)
     protocol_digest = hashlib.sha256(protocol_manifest.read_bytes()).hexdigest() if protocol_manifest.is_file() else None
-    inference_lock = Lock()
+    inference_lock = shared_inference_lock if shared_inference_lock is not None else Lock()
     state_lock = Lock()
     active_run: tuple[str, RunCancellation] | None = None
     app = FastAPI(title="PanSegAI MRI T2 research inference" if mri_release else "PanSegAI MRI T2 development review" if mri_review else "PanSegAI CT research demo")
@@ -148,6 +149,8 @@ def create_fold2_app(
     @app.get("/healthz")
     def health() -> dict[str, object]:
         return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "MRI_T2_RESEARCH_DEPLOYMENT" if mri_release else "MRI_T2_DEVELOPMENT_REVIEW_ONLY" if mri_review else "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "test_time_augmentation_enabled": not disable_tta, "devices": device_options(), "default_modality": "MRI_T2" if mri_review else "CT", "development_review_only": mri_review and not mri_release, "mri_research_release": mri_release}
+
+    app.state.readiness = health
 
     @app.get("/api/models")
     def models(modality: str = "CT") -> dict[str, object]:

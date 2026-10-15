@@ -118,3 +118,15 @@ def test_prediction_measurements_need_no_reference(tmp_path, empty):
     assert result['predicted_foreground_voxels'] == (0 if empty else 2)
     assert result['predicted_component_count'] == (0 if empty else 2)
     assert not {'dice', 'precision', 'iou', 'hd95_mm', 'reference_volume_ml'}.intersection(result)
+
+
+def test_component_volume_threshold_is_diagnostic_and_never_modifies_mask(tmp_path):
+    from pansegai.inference.demo import prediction_metrics
+    import hashlib
+    data=np.zeros((20,20,20),dtype=np.uint8);data[1:4,1:4,1:4]=1;data[8:18,8:18,8:18]=1
+    path=tmp_path/'mask.nii.gz';nib.save(nib.Nifti1Image(data,np.diag([2.,2.,2.,1.])),path)
+    before=hashlib.sha256(path.read_bytes()).hexdigest();m=prediction_metrics(path)
+    assert m['small_component_count']==1 and m['small_component_volume_ml']==pytest.approx(.216)
+    assert m['largest_component_volume_ml']==8 and m['component_diagnostic_only']
+    assert before==hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError):prediction_metrics(path,minimum_component_volume_ml=0)
