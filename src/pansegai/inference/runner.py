@@ -61,7 +61,7 @@ def _code_revision() -> dict[str, object]:
     return {"commit": commit, "dirty": bool(status.strip()), "source": "git",}
 
 
-def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBackend, device: str, overwrite: bool = False, modality: str = "CT",) -> RunArtifacts:
+def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBackend, device: str, overwrite: bool = False, modality: str = "CT", expected_input_sha256: str | None = None,) -> RunArtifacts:
     """RUn validated inference and publish a mask with provenance JSON."""
     started_at = datetime.now(timezone.utc)
     run_started = perf_counter()
@@ -75,6 +75,8 @@ def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBack
     mask_path, metadata_path = validate_output_paths(input_path, output_path, overwrite=overwrite,)
     source_path = input_path.expanduser().resolve()
     input_sha256 = _sha256_file(source_path)
+    if expected_input_sha256 is not None and input_sha256 != expected_input_sha256:
+        raise ValueError('Input image changed after its modality declaration was checked; inference refused.')
 
     inference_started = perf_counter()
     backend_result = backend.predict(image, device=device)

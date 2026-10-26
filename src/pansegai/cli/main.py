@@ -39,7 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
     destination.add_argument("--out", dest="output_dir", type=Path, help="Create an output directory containing a named pancreas mask, metadata and optional comparison report.")
     infer.add_argument("--backend", choices=["totalsegmentator", "nnunetv2"], help="Legacy backend option; defaults to TotalSegmentator when --model is omitted.",)
     infer.add_argument("--model", choices=["pansegai", "nnunet", "totalsegmentator"], help="Registered model; pending models are refused, with no fallback.")
-    infer.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT", help="Declared scan modality; MRI requires an explicit verified review or research policy.")
+    infer.add_argument("--modality", choices=["auto", "CT", "MRI_T2"], help="Configured routes use image-bound metadata; an explicit declaration overrides uncertainty. Unconfigured legacy commands default to CT.")
+    infer.add_argument("--config", type=Path, help="CT/MRI routes JSON, also selectable through PANSEGAI_ROUTES_CONFIG. Configured runs default to the bound nnU-Net model.")
+    infer.add_argument("--input-metadata", type=Path, help="Image-bound modality declaration; auto mode looks for the adjacent scan.json.")
     models = commands.add_parser("models", help="Show registered models, modality, device support and deployment readiness.")
     models.add_argument("--modality", choices=["CT", "MRI_T2"], default="CT")
     models.add_argument("--model-bundle", type=Path, help="Optional guarded CT fold-2 bundle to verify.")
@@ -136,6 +138,8 @@ def _run_infer(arguments: argparse.Namespace) -> int:
     backend: TotalSegmentatorBackend | NNUNetV2Backend
 
     try:
+        from pansegai.inference.cli_routing import configure_inference
+        configure_inference(arguments)
         if getattr(arguments,'output_dir',None) is not None:
             folder=arguments.output_dir.expanduser().resolve()
             if folder==arguments.input.expanduser().resolve(): raise ValueError('--out cannot be the input image.')
@@ -191,13 +195,21 @@ def _run_infer(arguments: argparse.Namespace) -> int:
                 validate_fold2_demo_reference(arguments.reference, manifest_row)
         if arguments.backend == "nnunetv2":
             if not (mri_review or mri_release):
-                contract, manifest_row = _validate_fold2_demo_input(arguments)
-                if arguments.reference is not None:
-                    validate_fold2_demo_reference(arguments.reference, manifest_row)
+                if getattr(arguments, '_routed_run', False):
+                    from pansegai.inference.uploads import classify_upload
+                    contract, _, _ = NNUNetV2Backend(arguments.model_bundle)._load_contract()
+                    release_context = classify_upload(arguments.input,
+                        case_id=arguments.demo_case_id or arguments.input.name.removesuffix('.gz').removesuffix('.nii'),
+                        original_filename=arguments.input.name,
+                        protocol_manifest=arguments.protocol_manifest, contract=contract)
+                else:
+                    contract, manifest_row = _validate_fold2_demo_input(arguments)
+                    if arguments.reference is not None:
+                        validate_fold2_demo_reference(arguments.reference, manifest_row)
             backend_class = MRIReleaseBackend if mri_release else MRIReviewBackend if mri_review else NNUNetV2Backend
             backend = backend_class(
                 arguments.model_bundle,
-                demo_case_id=arguments.demo_case_id,
+                demo_case_id=None if getattr(arguments, '_routed_run', False) else arguments.demo_case_id,
                 preprocessing_workers=arguments.preprocessing_workers,
                 export_workers=arguments.export_workers,
                 disable_tta=arguments.disable_tta,
@@ -209,7 +221,8 @@ def _run_infer(arguments: argparse.Namespace) -> int:
             backend = TotalSegmentatorBackend(fast=arguments.fast, **({'task': 'total_mr', 'cancellation': RunCancellation()} if mri_review or mri_release else {}))
             device = choose_device(arguments.device, allow_mps=False)
         print(f"Resolved inference device: {device}")
-        artifacts = run_inference(arguments.input, arguments.output, backend=backend, device=device, overwrite=arguments.overwrite, **({'modality': 'MRI_T2'} if mri_review or mri_release else {}))
+        declaration=getattr(arguments, '_modality_declaration', None) or {}
+        artifacts = run_inference(arguments.input, arguments.output, backend=backend, device=device, overwrite=arguments.overwrite, **({'modality': 'MRI_T2'} if mri_review or mri_release else {}), **({'expected_input_sha256': declaration['input_sha256']} if declaration.get('input_sha256') else {}))
         if artifacts.metadata_path.is_file():
             metadata = json.loads(artifacts.metadata_path.read_text())
             if mri_review:
@@ -218,6 +231,12 @@ def _run_infer(arguments: argparse.Namespace) -> int:
                     metadata['training_exposure'] = 'UNKNOWN_PRETRAINING_EXPOSURE'
             metadata["requested_device"] = arguments.device
             metadata["resolved_device"] = device
+            if getattr(arguments, '_modality_declaration', None):
+                metadata['modality_declaration'] = arguments._modality_declaration
+            if getattr(arguments, '_routed_run', False):
+                metadata['routing'] = arguments._routing_identity
+                if model_id == 'nnunet' and arguments.modality == 'CT':
+                    metadata['upload_context'] = release_context
             if artifacts.mask_path.is_file():
                 from pansegai.inference.demo import prediction_metrics
                 metadata['prediction_measurements'] = prediction_metrics(artifacts.mask_path)
@@ -267,6 +286,13 @@ def _run_infer(arguments: argparse.Namespace) -> int:
 
     if artifacts.metadata_path.is_file():
         completed=json.loads(artifacts.metadata_path.read_text())
+        print(f"Modality: {arguments.modality}")
+        runtime=completed.get('runtime_seconds', {})
+        if isinstance(runtime, dict) and runtime.get('total_until_metadata') is not None:
+            print(f"Runtime through mask/metadata: {runtime['total_until_metadata']:.3f} seconds")
+        checkpoint=completed.get('model_selection', {}).get('checkpoint_sha256')
+        if checkpoint:
+            print(f'Checkpoint SHA-256: {checkpoint}')
         measurements=completed.get('prediction_measurements',{})
         if measurements:
             print(f"Predicted pancreas volume: {measurements['prediction_volume_ml']:.2f} mL")
@@ -431,6 +457,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if tokens[0].lower().endswith(('.nii','.nii.gz')) or Path(tokens[0]).exists():
             tokens=['infer','--input',tokens[0],*tokens[1:]]
     arguments = parser.parse_args(tokens)
+    arguments._provided_options = {token.split('=', 1)[0] for token in tokens if token.startswith('--')}
     if arguments.command=='serve':
         try:
             import uvicorn
@@ -466,7 +493,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 record['available']=bool(contract) and (record['id']=='nnunet' or record['id']=='totalsegmentator' and total_adapter_ready())
                 record['devices']=('cpu','cuda')
                 record['reason']=error or ('Verified MRI T2 research release; general upload exposure unverified.' if record['available'] else 'Candidate not promoted or adapter not installed.')
-                if record['id']=='nnunet' and record['available']:record['strategies']=['single','ensemble']
+                if record['id']=='nnunet' and record['available']:
+                    record['strategies']=['single','ensemble']
+                    record['binding']={key:contract.get(key) for key in
+                                       ('fold','trainer','planned_training_epochs',
+                                        'checkpoint_final_sha256','target_mapping_version')}
         if arguments.json:
             print(json.dumps({"schema_version": 1, "modality": arguments.modality, "models": catalog}, indent=2))
         else:
@@ -476,8 +507,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             for column in ("Model", "Devices", "Status", "Details"):
                 table.add_column(column)
             for record in catalog:
+                binding=record.get('binding')
+                details=record['reason']
+                if binding:
+                    details+=(f"\nFold: {binding['fold']}; epochs: {binding['planned_training_epochs']}"
+                              f"\nTrainer: {binding['trainer']}"
+                              f"\nCheckpoint SHA256: {binding['checkpoint_final_sha256']}")
                 table.add_row(record['name'], ', '.join(record['devices']),
-                              '[green]Ready[/green]' if record['available'] else '[yellow]Pending[/yellow]', record['reason'])
+                              '[green]Ready[/green]' if record['available'] else '[yellow]Pending[/yellow]', details)
             Console().print(table)
         return 0
 

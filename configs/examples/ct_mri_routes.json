@@ -6,7 +6,7 @@
       "model_bundle": "../../assets/ct/model",
       "protocol_manifest": "../../assets/ct/manifest.csv",
       "device": "cpu",
-      "disable_tta": false
+      "disable_tta": true
     },
     "MRI_T2": {
       "model_bundle": "../../assets/mri/fold_0",

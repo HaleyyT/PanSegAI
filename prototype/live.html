@@ -58,7 +58,13 @@
 </div>
 <div class="upload-station" id="scan-upload">
 <div class="station-heading" data-scroll-focus><p class="eyebrow">01 / THE STARTING POINT</p><h2>A whole new<br><em>point of view.</em></h2><p>Choose a scan. We’ll take it from here.</p></div>
+<div class="field">
+<label for="modality">Scan modality</label>
+<select id="modality" name="modality"><option value="CT">CT</option><option value="MRI_T2">MRI · T2</option></select>
+<p class="field-help" id="modalityHelp">Choose the modality that matches your scan.</p>
+</div>
 <div class="upload-zone" id="imageControl">
+
 <div class="upload-symbol" aria-hidden="true">↥</div>
 <label for="image"><strong id="imageLabel">Open your CT volume</strong><span id="imageName">Choose .nii or .nii.gz</span></label>
 <input id="image" name="image" type="file" required aria-describedby="imageHelp">
@@ -153,11 +159,6 @@
 <h2 id="modelHeading">nnU-Net</h2>
 <span class="model-chip" id="modelBinding">CT · fold 2 · frozen checkpoint</span>
 <p>Whole-pancreas segmentation. Model availability depends on the selected modality.</p>
-<div class="field">
-<label for="modality">Scan modality</label>
-<select id="modality" name="modality"><option value="CT">CT</option><option value="MRI_T2">MRI · T2</option></select>
-<p class="field-help" id="modalityHelp">Choose the modality that matches your scan.</p>
-</div>
 <div class="field">
 <label for="model">Model</label>
 <select id="model" name="model" disabled aria-describedby="modelHelp">
