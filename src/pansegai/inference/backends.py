@@ -310,6 +310,17 @@ class NNUNetV2Backend:
             ]
             if self.disable_tta:
                 args.append("--disable_tta")
+            sequential_io = (
+                device == "cpu" and self.preprocessing_workers == 1 and self.export_workers == 1
+            )
+            if sequential_io:
+                # Upstream's parallel iterator needs a multiprocessing.Manager
+                # socket even with one worker. Its sequential API uses the same
+                # preprocessing, prediction and native-grid export without it.
+                args = [
+                    sys.executable, "-m", "pansegai.inference.sequential_worker",
+                    *args[1:], "--model-folder", str(model_directory),
+                ]
             try:
                 if self.cancellation is None:
                     subprocess.run(args, check=True, capture_output=True, text=True, env=environment)
@@ -348,6 +359,7 @@ class NNUNetV2Backend:
                 "requested_device": device,
                 "preprocessing_workers": self.preprocessing_workers,
                 "export_workers": self.export_workers,
+                "io_execution": "upstream_sequential" if sequential_io else "upstream_multiprocessing",
                 "mps_cpu_fallback_enabled": device == "mps",
                 "test_time_augmentation_enabled": not self.disable_tta,
                 "warning": "Development review checkpoint; not a locked-test or final release result.",

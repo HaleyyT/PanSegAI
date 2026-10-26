@@ -101,6 +101,8 @@ def test_mri_backend_uses_trained_plan_cpu_and_native_grid(bundle,tmp_path):
     assert args[args.index('-f')+1]=='0'
     assert args[args.index('-device')+1]=='cpu'
     assert '--disable_tta' in args
+    assert 'pansegai.inference.sequential_worker' in args
+    assert result.metadata['backend']['io_execution'] == 'upstream_sequential'
     assert kwargs['env']['nnUNet_results']==bundle.contract['results_root']
 
 

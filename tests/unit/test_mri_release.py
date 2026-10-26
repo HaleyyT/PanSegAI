@@ -22,7 +22,7 @@ def release(bundle, tmp_path, monkeypatch):
     snapshot=json.loads(snapshot_path.read_text());snapshot['folds']=[]
     contracts=[]
     for fold in range(3):
-        c=copy.deepcopy(bundle.contract);c['fold']=fold
+        c=copy.deepcopy(bundle.contract);c['fold']=fold;c['planned_training_epochs']=100
         checkpoint=Path(bundle.contract['checkpoint_path']).parent.parent/f'fold_{fold}'/'checkpoint_final.pth'
         checkpoint.parent.mkdir(exist_ok=True);checkpoint.write_bytes(f'weights_{fold}'.encode())
         c['checkpoint_path']=str(checkpoint);c['checkpoint_final_sha256']=sha(checkpoint)
@@ -105,3 +105,31 @@ def test_cli_general_mri_uses_tested_tta_off_default(release,tmp_path):
     metadata=json.loads(output.with_suffix('').with_suffix('.json').read_text())
     assert metadata['model_selection']['fold']==0
     assert 'prediction_measurements' in metadata
+
+
+def test_cli_and_web_catalogs_show_the_same_verified_checkpoint(release,tmp_path,capsys,monkeypatch):
+    arguments=['models','--modality','MRI_T2','--model-bundle',str(release.fold0),
+               '--mri-release-policy',str(release.policy)]
+    assert main([*arguments,'--json'])==0
+    records=json.loads(capsys.readouterr().out)['models']
+    baseline=next(record for record in records if record['id']=='nnunet')
+    web_baseline=next(record for record in client(release,tmp_path).get('/api/models?modality=MRI_T2').json()['models']
+                      if record['id']=='nnunet')
+    assert baseline['binding']==web_baseline['binding']
+    assert baseline['binding']['checkpoint_final_sha256']==json.loads(release.policy.read_text())['checkpoint_sha256']['0']
+    monkeypatch.setenv('COLUMNS','240')
+    assert main(arguments)==0
+    display=capsys.readouterr().out
+    assert 'Fold: 0; epochs: 100' in display
+    assert baseline['binding']['trainer'] in display
+    assert baseline['binding']['checkpoint_final_sha256'] in display
+
+
+def test_cli_catalog_does_not_advertise_a_changed_checkpoint(release,capsys):
+    policy=json.loads(release.policy.read_text());policy['checkpoint_sha256']['0']='wrong'
+    release.policy.write_text(json.dumps(policy))
+    assert main(['models','--modality','MRI_T2','--model-bundle',str(release.fold0),
+                 '--mri-release-policy',str(release.policy),'--json'])==0
+    records=json.loads(capsys.readouterr().out)['models']
+    assert not any(record['available'] for record in records)
+    assert all('binding' not in record for record in records)
