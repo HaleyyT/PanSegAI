@@ -1,4 +1,4 @@
-"""Repeatable CPU MRI client demo. Every step gets a log and explicit status.
+r"""Repeatable CPU MRI client demo. Every step gets a log and explicit status.
 
 Windows: .venv-client\Scripts\python scripts/client_demo/rehearse.py --bundle ... --out ...
 macOS/Linux: .venv-client/bin/python scripts/client_demo/rehearse.py --bundle ... --out ...
@@ -30,7 +30,7 @@ def main():
     a=p.parse_args();bundle=a.bundle.resolve();out=a.out.resolve()
     if out.exists():p.error('Use a new output folder; prior runs are never overwritten.')
     out.mkdir(parents=True)
-    report={'schema_version':1,'scope':'Client CPU MRI technical rehearsal; no anatomical-accuracy guarantee.',
+    report={'schema_version':1,'status':'IN_PROGRESS','scope':'Client CPU MRI technical rehearsal; no anatomical-accuracy guarantee.',
         'platform':platform.platform(),'python':sys.version,'steps':{},'offline_scope':'Python network-denial hook in inference and its Python children; also disable Wi-Fi/network for the live demo.',
         'started_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}
     import pansegai
@@ -54,11 +54,14 @@ def main():
         load_release_policy(bundle/'mri_release_policy.json',bundle/'fold_0')
         return {'case_id':record['case_id'],'assets':len(record['files']),'handover_sha256':sha(bundle/'handover.json')}
     if step('Handover_and_training_exclusion',verify_bundle) is None:
+        report['status']='FAILED_PREFLIGHT'
+        (out/'acceptance.json').write_text(json.dumps(report,indent=2)+'\n')
         return 1
     import pansegai.runtime_offline as offline
     env=os.environ.copy();env['PANSEGAI_OFFLINE']='1'
     env['PYTHONPATH']=str(Path(offline.__file__).parent)+os.pathsep+env.get('PYTHONPATH','')
     env['PANSEGAI_ROUTES_CONFIG']=str(bundle/'routes.json');env['nnUNet_compile']='false'
+    env['PYTHONUTF8']='1';env['PYTHONIOENCODING']='utf-8'
     env['OMP_NUM_THREADS']='4';env['MKL_NUM_THREADS']='4';env['CUDA_VISIBLE_DEVICES']=''
     env['MPLCONFIGDIR']=str(out/'plot-cache')
     try:
