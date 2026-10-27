@@ -29,7 +29,7 @@ for (const change of [{indices:[0,1,3]}, {positions:[NaN,0,0]}, {normals:[]}, {c
   assert.throws(()=>validateMesh({...triangle,...change}));
 }
 
-const node = () => ({hidden:false, disabled:false, textContent:'', removeAttribute(k){delete this[k];}});
+const node = () => ({hidden:false, disabled:false, textContent:'',dataset:{}, removeAttribute(k){delete this[k];}});
 function viewer() {
   const v = Object.create(SurfaceViewer.prototype);
   Object.assign(v, {request:0,status:node(),stage:node(),controls:node(),loadButton:node(),download:node(),find:()=>node(),
@@ -91,9 +91,9 @@ assert.deepEqual(upload[0],Array.from(normalizePositions(mesh.positions)));
 const toggle=find('[data-surface-smooth]');toggle.checked=true;toggle.listeners.change();
 assert.deepEqual(upload[2],Array.from(normalizePositions(mesh.smooth_positions)));
 assert.notDeepEqual(upload[0],upload[2]);
-assert(real.status.textContent.includes('Smoothed display.'));
+assert.equal(real.mode.textContent,'Smoothed surface');assert.equal(real.mode.dataset.state,'smoothed');assert.equal(real.mode.hidden,false);
 toggle.checked=false;toggle.listeners.change();
-assert.deepEqual(upload[4],upload[0]);assert(real.status.textContent.includes('Original surface.'));
+assert.deepEqual(upload[4],upload[0]);assert.equal(real.mode.textContent,'Original surface');assert.equal(real.mode.dataset.state,'original');
 real.setupGraphics(triangle);assert.equal(toggle.disabled,true);
 for(const path of ['prototype/live.html','prototype/surface-panel.html']){
   const control=fs.readFileSync(path,'utf8').match(/<input[^>]*data-surface-smooth[^>]*>/)[0];

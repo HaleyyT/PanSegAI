@@ -1241,3 +1241,7 @@ select,input:not([type=file]):not([type=range]):not([type=checkbox]) {
   to { background-position:100% 50%; transform:translateX(6px) scale(1.015); filter:drop-shadow(0 0 25px color-mix(in srgb,var(--violet) 80%,transparent)); }
 }
 :root[data-theme="light"] #running-title { text-shadow:none; }
+/* Explicit overlay order: scan < reference < prediction. */
+#viewerBase { z-index:0; }
+#viewerReference { z-index:1; }
+#viewerOverlay { z-index:2; }

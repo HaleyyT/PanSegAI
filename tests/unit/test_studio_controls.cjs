@@ -66,3 +66,8 @@ context.result.upload_context.training_exposure='UNVERIFIED_TRAINING_EXPOSURE';
 vm.runInContext('showServerResult(result)',context);
 assert.equal(node('#topExposure').textContent,'Unknown — unseen status not verified');
 console.log('PASS: ensemble identities and training exposure are not mistaken for fold-2 held-out results');
+const viewerCss=require('node:fs').readFileSync('prototype/live.css','utf8');
+const zIndex=id=>Number([...viewerCss.matchAll(new RegExp('#'+id+'\\s*\\{[^}]*z-index:\\s*(\\d+)','g'))].at(-1)[1]);
+assert(zIndex('viewerOverlay')>zIndex('viewerReference'));
+assert(zIndex('viewerReference')>zIndex('viewerBase'));
+console.log('PASS: reference is below prediction in the live viewer');

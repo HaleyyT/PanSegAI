@@ -15,3 +15,5 @@
 .surface-shell a{display:inline-block;margin-top:4px;color:var(--accent)}
 #runCheckpoint{overflow-wrap:anywhere;white-space:pre-line;font-family:monospace;font-size:.8rem}
 @media(max-width:600px){.surface-shell{padding:14px}.surface-heading{align-items:flex-start}.surface-stage{height:300px}}
+.surface-mode-tag{display:inline-flex;align-items:center;white-space:nowrap;padding:5px 10px;border-radius:999px;border:1px solid #49787c;background:#173b43;color:#a5f1e9;font-size:.75rem;font-weight:650;line-height:1.4}
+.surface-mode-tag[data-state="smoothed"]{border-color:#8b69b0;background:#35264b;color:#e0c6ff}

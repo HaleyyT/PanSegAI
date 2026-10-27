@@ -45,6 +45,7 @@
       this.find = selector => root.querySelector(selector);
       this.canvas = this.find('[data-surface-canvas]');
       this.status = this.find('[data-surface-status]');
+      this.mode = this.find('[data-surface-mode]');
       this.loadButton = this.find('[data-surface-load]');
       this.stage = this.find('[data-surface-stage]');
       this.controls = this.find('[data-surface-controls]');
@@ -154,7 +155,15 @@
     }
     updateSurfaceStatus() {
       const control = this.find('[data-surface-smooth]');
-      this.status.textContent = `${this.surfaceDescription} ${control.checked && !control.disabled ? 'Smoothed display.' : 'Original surface.'}`;
+      const smooth = control.checked && !control.disabled;
+      if (this.mode) {
+        this.mode.hidden = false;
+        this.mode.textContent = smooth ? 'Smoothed surface' : 'Original surface';
+        if (this.mode.dataset) this.mode.dataset.state = smooth ? 'smoothed' : 'original';
+        this.status.textContent = this.surfaceDescription;
+      } else {
+        this.status.textContent = `${this.surfaceDescription} ${smooth ? 'Smoothed display.' : 'Original surface.'}`;
+      }
     }
     setupGraphics(mesh) {
       const gl = this.canvas.getContext('webgl', {antialias:true, alpha:false});
@@ -263,6 +272,7 @@
       ctx.globalAlpha = 1;
     }
     dispose() {
+      if (this.mode) this.mode.hidden = true;
       if (this.frame) { global.cancelAnimationFrame(this.frame); this.frame = null; }
       if (this.gl) {
         for (const buffer of this.buffers || []) this.gl.deleteBuffer(buffer);

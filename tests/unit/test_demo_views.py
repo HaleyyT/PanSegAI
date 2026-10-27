@@ -130,3 +130,14 @@ def test_component_volume_threshold_is_diagnostic_and_never_modifies_mask(tmp_pa
     assert m['largest_component_volume_ml']==8 and m['component_diagnostic_only']
     assert before==hashlib.sha256(path.read_bytes()).hexdigest()
     with pytest.raises(ValueError):prediction_metrics(path,minimum_component_volume_ml=0)
+
+
+def test_static_prediction_contour_is_above_reference():
+    import matplotlib.pyplot as plt
+    from pansegai.inference.demo import _draw_slice
+    mask=np.zeros((5,5,3),dtype=np.uint8);mask[1:4,1:4,:]=1
+    figure,axis=plt.subplots()
+    try:
+        _draw_slice(axis,np.zeros(mask.shape),mask,mask,plane_axis=2,index=1,limits=(0,1),colours={1:'#9b72ff'})
+        assert axis.collections[0].get_zorder()>axis.collections[1].get_zorder()
+    finally:plt.close(figure)

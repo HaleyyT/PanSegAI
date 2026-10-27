@@ -14,6 +14,7 @@ const flush=async()=>{pending.splice(0).reverse().forEach(image=>image.onload())
 (async()=>{
  const {viewer,find}=fixture();await flush();await viewer.ready;
  assert.equal(find('[data-slice-position]').textContent,'Slice 1 of 3');assert(find('[data-slice-previous]').disabled);
+ assert.equal(viewer.images[0].style.zIndex,'0');assert.equal(viewer.images[2].style.zIndex,'1');assert.equal(viewer.images[1].style.zIndex,'2');
  viewer.setSlice(1);viewer.setSlice(999);await flush();
  assert.equal(find('[data-slice-position]').textContent,'Slice 3 of 3');assert(find('[data-slice-next]').disabled);
  assert(viewer.images.every(image=>image.src.endsWith('2')),'Rapid navigation must commit all layers from one slice');

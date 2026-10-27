@@ -240,7 +240,7 @@ def _draw_slice(
     predicted_slice = _take(prediction, plane_axis, index)
     for label in _labels(prediction):
         if np.any(predicted_slice == label):
-            axis.contour(predicted_slice == label, levels=[0.5], colors=[colours[label]], linewidths=1.4)
+            axis.contour(predicted_slice == label, levels=[0.5], colors=[colours[label]], linewidths=1.4, zorder=3)
     if reference is not None:
         reference_slice = _take(reference, plane_axis, index)
         for label in _labels(reference):
@@ -251,6 +251,7 @@ def _draw_slice(
                     colors=[REFERENCE_COLOUR],
                     linestyles=["--"],
                     linewidths=1.1,
+                    zorder=2,
                 )
     axis.set_title(f"slice {index}")
     axis.axis("off")

@@ -337,7 +337,8 @@ def _run_infer(arguments: argparse.Namespace) -> int:
     print(f"Mask: {artifacts.mask_path}")
     print(f"Metadata: {artifacts.metadata_path}")
     if arguments.overlay_dir is not None:
-        print(f"Offline slice and 3D report: {arguments.overlay_dir.expanduser().resolve() / 'index.html'}")
+        from pansegai.cli.report_links import print_review_links
+        print_review_links(arguments.overlay_dir)
         metric_path = arguments.overlay_dir.expanduser().resolve() / "metrics.json"
         if metric_path.is_file():
             print(f"Metrics: {metric_path}")

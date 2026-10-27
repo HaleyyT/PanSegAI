@@ -74,9 +74,12 @@
     updateLayers() {
       if (!this.images) return;
       const alpha = Math.max(0, Math.min(1, Number(this.opacity.value) / 100));
+      this.images[0].style.zIndex = '0';
+      this.images[1].style.zIndex = '2';
       this.images[1].hidden = !this.prediction.checked;
       this.images[1].style.opacity = alpha;
       if (this.images[2]) {
+        this.images[2].style.zIndex = '1';
         this.images[2].hidden = !this.reference.checked;
         this.images[2].style.opacity = alpha;
       }

@@ -118,6 +118,8 @@ class FrozenBackend:
         return contract, root, root / f"project_model/fold_{contract['fold']}/checkpoint_final.pth"
 
     def predict(self, image, *, device):
+        if image.header.get_xyzt_units()[0] != 'mm':
+            raise ValueError('Frozen inference requires declared millimetre spatial units; acquisition units are not guessed or rewritten.')
         self._load_contract()
         contract, model, root = load_binding(self.bundle_root, check_runtime=True)
         if device not in {'cpu', 'cuda'}:
@@ -202,7 +204,8 @@ def run_frozen_cli(arguments):
     print(f"Frozen {arguments.modality} fold {contract['fold']} on {device}: {artifacts.mask_path}")
     print(f'Checkpoint identities and native geometry: {artifacts.metadata_path}')
     if overlay is not None:
-        print(f'Offline slice and 3D report: {overlay.resolve() / "index.html"}')
+        from pansegai.cli.report_links import print_review_links
+        print_review_links(overlay)
     print(f"Runtime through mask/metadata: {metadata['runtime_seconds']['total_until_metadata']:.3f} seconds")
     print(f"Predicted pancreas volume: {metadata['prediction_measurements']['prediction_volume_ml']:.2f} mL")
     if arguments.reference is None:
