@@ -284,11 +284,13 @@
 </section>
 <section class="surface-shell" data-surface-viewer aria-labelledby="surface-title">
   <div class="surface-heading">
-    <div><h2 id="surface-title">3D prediction</h2><p>Explore the whole mask in physical space.</p></div>
-    <span class="surface-mode-tag" data-surface-mode aria-live="polite" hidden>Original surface</span>
-    <button type="button" class="button secondary" data-surface-load disabled>Load 3D view</button>
+    <div class="surface-title-row">
+      <h2 id="surface-title">3D prediction</h2>
+      <span class="surface-mode-tag" data-surface-mode aria-live="polite" hidden>Original surface</span>
+      <button type="button" class="button secondary" data-surface-load disabled>Load 3D view</button>
+    </div>
+    <p>Explore the whole mask in physical space.</p>
   </div>
-  <p data-surface-status role="status" aria-live="polite">Run inference or open a saved result to view its mask in 3D.</p>
   <div class="surface-stage" data-surface-stage hidden>
     <canvas data-surface-canvas tabindex="0" aria-label="3D predicted mask. Drag to rotate; arrow keys rotate, plus and minus zoom, Home resets."></canvas>
     <canvas class="surface-axes" data-surface-axes width="120" height="120" aria-hidden="true"></canvas>
@@ -305,9 +307,12 @@
     <button type="button" class="button quiet" data-surface-action="front">Anterior</button>
     <button type="button" class="button quiet" data-surface-action="reset">Reset view</button>
   </div>
-  <p class="surface-help" data-surface-help hidden>Drag to rotate · scroll to zoom · keyboard controls available when the view is focused.</p>
-  <p class="surface-note">Prediction surface only; use the slices to compare with the scan or reference. Every component is retained. Optional smoothing affects only the displayed surface; the downloaded mask and its measurements are unchanged.</p>
-  <a class="text-link" data-surface-download hidden download="pansegai-3d.html">Download offline 3D view</a>
+  <div class="surface-footer">
+    <p data-surface-status role="status" aria-live="polite">Run inference or open a saved result to view its mask in 3D.</p>
+    <p class="surface-help" data-surface-help hidden>Drag to rotate · scroll to zoom · keyboard controls available when the view is focused.</p>
+    <p class="surface-note">Prediction surface only; use the slices to compare with the scan or reference. Every component is retained. Optional smoothing affects only the displayed surface; the downloaded mask and its measurements are unchanged.</p>
+    <a class="text-link" data-surface-download hidden download="pansegai-3d.html">Download offline 3D view</a>
+  </div>
 </section>
 
 </div>

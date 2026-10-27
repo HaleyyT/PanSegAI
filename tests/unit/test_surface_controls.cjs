@@ -95,6 +95,7 @@ assert.equal(real.mode.textContent,'Smoothed surface');assert.equal(real.mode.da
 toggle.checked=false;toggle.listeners.change();
 assert.deepEqual(upload[4],upload[0]);assert.equal(real.mode.textContent,'Original surface');assert.equal(real.mode.dataset.state,'original');
 real.setupGraphics(triangle);assert.equal(toggle.disabled,true);
+real.setResult(null);assert.equal(real.mode.hidden,true,'A new/cleared result must hide the previous surface-state tag');
 for(const path of ['prototype/live.html','prototype/surface-panel.html']){
   const control=fs.readFileSync(path,'utf8').match(/<input[^>]*data-surface-smooth[^>]*>/)[0];
   assert(!/\bchecked\b/.test(control),'The initial view must be unsmoothed');

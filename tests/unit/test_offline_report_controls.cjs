@@ -15,12 +15,17 @@ const flush=async()=>{pending.splice(0).reverse().forEach(image=>image.onload())
  const {viewer,find}=fixture();await flush();await viewer.ready;
  assert.equal(find('[data-slice-position]').textContent,'Slice 1 of 3');assert(find('[data-slice-previous]').disabled);
  assert.equal(viewer.images[0].style.zIndex,'0');assert.equal(viewer.images[2].style.zIndex,'1');assert.equal(viewer.images[1].style.zIndex,'2');
+ assert.equal(find('[data-slice-frame]').children.at(-1),viewer.images[1],'Prediction must be last in DOM order too');
  viewer.setSlice(1);viewer.setSlice(999);await flush();
  assert.equal(find('[data-slice-position]').textContent,'Slice 3 of 3');assert(find('[data-slice-next]').disabled);
  assert(viewer.images.every(image=>image.src.endsWith('2')),'Rapid navigation must commit all layers from one slice');
+ assert.equal(find('[data-slice-frame]').children.at(-1),viewer.images[1],'Navigation must retain prediction on top');
  find('[data-slice-prediction]').checked=false;find('[data-slice-prediction]').listeners.input();
  assert(viewer.images[1].hidden);assert(!viewer.images[2].hidden);
  find('[data-slice-opacity]').value='20';find('[data-slice-opacity]').listeners.input();assert.equal(viewer.images[2].style.opacity,.2);
+ find('[data-slice-prediction]').checked=true;find('[data-slice-opacity]').value='100';find('[data-slice-opacity]').listeners.input();
+ assert.equal(viewer.images[1].style.opacity,1);assert.equal(viewer.images[2].style.opacity,1);
+ assert.equal(find('[data-slice-frame]').children.at(-1),viewer.images[1],'Opaque reference must remain below opaque prediction');
  let prevented=false;find('[data-slice-stage]').listeners.keydown({key:'Home',preventDefault(){prevented=true;}});await flush();
  assert(prevented);assert.equal(viewer.index,0);
  const absent=fixture(false);await flush();assert(absent.find('[data-slice-reference]').disabled);

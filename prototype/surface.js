@@ -105,6 +105,7 @@
       this.request++;
       this.abort?.abort(); this.dispose(); this.source = source; this.drag = null; this.embedded = null; this.mesh = null;
       this.stage.hidden = true; this.controls.hidden = true;
+      if (this.mode) this.mode.hidden = true;
       this.find('[data-surface-help]').hidden = true;
       this.loadButton.disabled = !source; this.loadButton.hidden = false;
       this.loadButton.textContent = 'Load 3D view';
@@ -135,6 +136,7 @@
         if (!mesh.foreground_voxels) {
           this.status.textContent = 'Empty prediction: there is no surface to display. The mask contains zero foreground voxels.';
           this.stage.hidden = true; this.controls.hidden = true; this.loadButton.hidden = true;
+          if (this.mode) this.mode.hidden = true;
           return;
         }
         this.stage.hidden = false;
@@ -159,6 +161,7 @@
       if (this.mode) {
         this.mode.hidden = false;
         this.mode.textContent = smooth ? 'Smoothed surface' : 'Original surface';
+        this.mode.title = smooth ? 'Display smoothing only. The saved mask and measurements are unchanged.' : 'Original surface from the saved mask. No display smoothing.';
         if (this.mode.dataset) this.mode.dataset.state = smooth ? 'smoothed' : 'original';
         this.status.textContent = this.surfaceDescription;
       } else {

@@ -81,7 +81,11 @@ def export_offline_report(image_path: Path, prediction_path: Path, output: Path,
         surface_html = viewer_asset('surface-panel.html').read_text(encoding='utf-8')
         surface_data = '<script id="surface-data" type="application/json">' + _json(surface) + '</script>'
     except (SurfaceLimitError, RuntimeError) as exc:
-        surface_html = '<section class="surface-shell"><h2>3D prediction</h2><p>3D view unavailable: ' + html.escape(str(exc)) + '</p></section>'
+        surface_html = ('<section class="surface-shell"><div class="surface-heading">'
+                        '<h2>3D prediction</h2><p>Explore the whole mask in physical space.</p></div>'
+                        '<div class="surface-unavailable" role="status"><p>3D view unavailable: '
+                        + html.escape(str(exc)) + '</p></div><div></div>'
+                        '<p class="surface-note">Use the slice overlays or the saved mask. No components were removed.</p></section>')
         surface_data = ''
     with TemporaryDirectory(prefix='pansegai-report-') as directory:
         work = Path(directory)

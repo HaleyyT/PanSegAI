@@ -61,7 +61,11 @@
         ]);
         if (token !== this.request) return;
         this.images = images;
-        this.frame.replaceChildren(...images);
+        images[0].className = 'offline-layer-scan';
+        images[1].className = 'offline-layer-prediction';
+        if (images[2]) images[2].className = 'offline-layer-reference';
+        // Put prediction last as well as above reference in CSS and inline style.
+        this.frame.replaceChildren(images[0], ...(images[2] ? [images[2]] : []), images[1]);
         this.updateLayers();
         this.find('[data-slice-position]').textContent = `Slice ${index + 1} of ${this.count}`;
         this.status.textContent = this.manifest.reference_present ? 'Prediction and reference on the scan.' : 'Prediction on the scan. Reference not provided; accuracy not evaluated.';
