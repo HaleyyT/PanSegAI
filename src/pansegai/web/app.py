@@ -96,6 +96,8 @@ def create_fold2_app(
     shared_inference_lock: object | None = None,
 ) -> FastAPI:
     """Create a one-model browser app; model selection is explicit at launch."""
+    from pansegai.inference.frozen import is_frozen_bundle, load_binding, FrozenBackend, frozen_catalog
+    frozen_release = is_frozen_bundle(model_root)
     mri_release = mri_review and mri_release_policy is not None
     if mri_release_policy is not None and not mri_review:
         raise ValueError('MRI release policy cannot configure a CT server.')
@@ -105,11 +107,18 @@ def create_fold2_app(
     prototype = packaged if packaged.is_dir() else Path(__file__).resolve().parents[3] / "prototype"
     contract_path = model_root.expanduser().resolve() / ("mri_review_contract.json" if mri_review else "fold_2_run_contract.json")
     try:
-        contract = json.loads(contract_path.read_text(encoding="utf-8"))
-        (MRIReviewBackend(model_root) if mri_review else NNUNetV2Backend(model_root))._load_contract()
+        if frozen_release:
+            if disable_tta or mri_release_policy is not None:
+                raise ValueError('An option conflicts with the frozen recipe.')
+            contract, _, _ = load_binding(model_root, check_runtime=True)
+            if contract['modality'] != ('MRI_T2' if mri_review else 'CT'):
+                raise ValueError('Frozen bundle modality differs from the server route.')
+        else:
+            contract = json.loads(contract_path.read_text(encoding="utf-8"))
+            (MRIReviewBackend(model_root) if mri_review else NNUNetV2Backend(model_root))._load_contract()
         if mri_release:
             load_release_policy(mri_release_policy, model_root)
-        if mri_review and not mri_release and not contract.get('review_cases'):
+        if mri_review and not mri_release and not frozen_release and not contract.get('review_cases'):
             raise ValueError('No verified local MRI development-review scans are configured for this fold.')
         configured_error: str | None = None
     except (OSError, ValueError, RuntimeError) as exc:
@@ -148,12 +157,14 @@ def create_fold2_app(
 
     @app.get("/healthz")
     def health() -> dict[str, object]:
-        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "MRI_T2_RESEARCH_DEPLOYMENT" if mri_release else "MRI_T2_DEVELOPMENT_REVIEW_ONLY" if mri_review else "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "test_time_augmentation_enabled": not disable_tta, "devices": device_options(), "default_modality": "MRI_T2" if mri_review else "CT", "development_review_only": mri_review and not mri_release, "mri_research_release": mri_release}
+        return {"ready": configured_error is None, "error": configured_error, "target_version": contract.get("target_mapping_version"), "evidence_status": "FROZEN_SINGLE_CHECKPOINT_RESEARCH_RELEASE" if frozen_release else "MRI_T2_RESEARCH_DEPLOYMENT" if mri_release else "MRI_T2_DEVELOPMENT_REVIEW_ONLY" if mri_review else "FOLD_2_MODEL; GENERAL_OR_VERIFIED_UPLOAD", "device": device, "test_time_augmentation_enabled": not disable_tta, "devices": device_options(), "default_modality": "MRI_T2" if mri_review else "CT", "development_review_only": mri_review and not mri_release and not frozen_release, "mri_research_release": mri_release or frozen_release and mri_review, "frozen_recipe": frozen_release, "binding": contract if frozen_release else None}
 
     app.state.readiness = health
 
     @app.get("/api/models")
     def models(modality: str = "CT") -> dict[str, object]:
+        if frozen_release:
+            return {"schema_version":1,"modality":modality,"models":frozen_catalog(contract,modality=modality,error=configured_error),"devices":device_options(),"default_model":"nnunet"}
         try:
             catalog = model_catalog(modality=modality, interface="web",
                                     nnunet_ready=configured_error is None,
@@ -228,7 +239,15 @@ def create_fold2_app(
     def infer(case_id: str = Form(...), image: UploadFile = File(...), reference: UploadFile | None = File(None), requested_device: str | None = Form(None, alias="device"), mode: str = Form("verified"), tta: bool | None = Form(None), run_token: str | None = Form(None), model: str = Form("nnunet"), modality: str = Form("CT"), totalseg_fast: bool = Form(False), inference_strategy: str = Form("single")) -> dict[str, object]:
         nonlocal active_run
         try:
-            if mri_review:
+            if frozen_release:
+                expected_modality = 'MRI_T2' if mri_review else 'CT'
+                if modality != expected_modality or model != 'nnunet' or mode != 'general' or inference_strategy != 'single':
+                    raise ValueError('Frozen inference requires the configured modality, nnU-Net, general upload and single strategy.')
+                if tta is False or totalseg_fast:
+                    raise ValueError('An option conflicts with the frozen recipe: TTA on, standard resolution.')
+                from pansegai.inference.registry import get_model
+                selected_model = get_model(model, modality)
+            elif mri_review:
                 if modality != 'MRI_T2' or model not in {'nnunet', 'totalsegmentator'} or (mode != 'verified' and not mri_release):
                     raise ValueError('MRI development review requires a configured MRI adapter and verified development input; general inference is pending.')
                 if model == 'totalsegmentator' and (not total_adapter_ready() or totalseg_fast):
@@ -274,7 +293,10 @@ def create_fold2_app(
                     validate_case_id(case_id)
                     if model == "totalsegmentator" and not mri_review and mode != "general":
                         raise ValueError("TotalSegmentator requires general upload mode; its pretraining exposure is unknown.")
-                    if mode == "verified":
+                    if frozen_release:
+                        active_contract = contract
+                        upload_context = {"mode":"general","modality":modality,"training_exposure":"UNVERIFIED_TRAINING_EXPOSURE","source_identity":"USER_SUPPLIED","dataset":"User-provided volume","frozen_recipe":True,"development_review_only":False}
+                    elif mode == "verified":
                         validator = validate_mri_review_request if mri_review else validate_fold2_demo_request
                         verified = validator(input_path=image_path, model_root=model_root, protocol_manifest=protocol_manifest, case_id=case_id)
                         if reference_path is not None:
@@ -301,7 +323,7 @@ def create_fold2_app(
                     if reference_path is not None:
                         mapped_reference = map_reference_labels(reference_path=reference_path, image_path=image_path, target_mapping=dict(active_contract["target_mapping"]), output_path=scratch / "mapped_reference.nii.gz")
                     upload_context["reference_identity"] = ("VERIFIED_DERIVED_BYTE_MATCH" if mri_review and mode=="verified" else "FROZEN_BYTE_MATCH" if mode == "verified" else "USER_SUPPLIED_GEOMETRY_AND_LABELS_CHECKED") if reference_path is not None else "NOT_PROVIDED"
-                    backend_class = MRIReleaseBackend if mri_release else MRIReviewBackend if mri_review else NNUNetV2Backend
+                    backend_class = FrozenBackend if frozen_release else MRIReleaseBackend if mri_release else MRIReviewBackend if mri_review else NNUNetV2Backend
                     backend = backend_class(
                         model_root,
                         **({'policy_path':mri_release_policy,'strategy':inference_strategy} if mri_release else {}),
@@ -329,6 +351,8 @@ def create_fold2_app(
                                                        "modality": modality, "stage": selected_model.stage,
                                                        "checkpoint_sha256": active_contract.get("checkpoint_final_sha256") if model == 'nnunet' else None,
                                                        "fold": active_contract.get("fold") if model == 'nnunet' else None}
+                    if frozen_release:
+                        run_metadata['model_selection'].update(inference_strategy='single',fold=contract['fold'],folds=contract['folds'],checkpoint_sha256=contract['checkpoint_final_sha256'],member_checkpoint_sha256=contract['member_checkpoint_sha256'],model_freeze_sha256=contract['model_freeze_sha256'])
                     if mri_release and model=='nnunet':
                         run_metadata['model_selection']['inference_strategy']=inference_strategy
                         if inference_strategy=='ensemble': run_metadata['model_selection'].update(fold=None,checkpoint_sha256=None,folds=[0,1,2])
@@ -360,6 +384,8 @@ def create_fold2_app(
             response = {"reference_present": reference_path is not None, "upload_context": upload_context, "result_kind": "fresh", "runtime_seconds": round(perf_counter() - started, 3), "provenance": metadata, "metadata": f"{base}/prediction.json", "device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
             with state_lock:
                 cancellation.check()
+                response['surface3d'] = f'{base}/surface3d/index.html'
+                response['surface_mesh'] = f'{base}/surface3d/surface.obj'
                 (destination / "response.json").write_text(json.dumps(response, indent=2) + "\n")
                 active_run = None
             logging.getLogger("uvicorn.error").info("Completed inference: job=%s total_seconds=%s", job_id, response["runtime_seconds"])
