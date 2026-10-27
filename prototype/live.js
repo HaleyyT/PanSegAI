@@ -269,10 +269,10 @@ function updateModelSelection() {
   const epochs = selected?.binding?.planned_training_epochs;
   const isTotal = selected?.id === 'totalsegmentator';
   const isMri = $('#modality').value === 'MRI_T2';
-  const cpuCudaOnly = isTotal || isMri;
   const reviewOnly = Boolean(selected?.review_only);
   const researchRelease = Boolean(selected?.research_release);
   const frozenRecipe = Boolean(selected?.frozen_recipe);
+  const cpuCudaOnly = isTotal || isMri || frozenRecipe;
   const strategy = $('#inferenceStrategy');
   if (strategy) {
     strategy.closest('.field').hidden = !selected?.strategies?.includes('ensemble');

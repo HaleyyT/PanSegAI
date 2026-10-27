@@ -90,3 +90,7 @@ assert.equal(node('#uploadMode').value,'general');
 assert(node('#modelBinding').textContent.includes('fold 1'));
 assert(node('#ttaHelp').textContent.includes('frozen model recipe'));
 console.log('PASS: frozen single-checkpoint controls cannot change TTA or ensemble recipe');
+context.catalog.modality='CT';context.catalog.models[0].modality='CT';node('#modality').value='CT';
+vm.runInContext('configureModels(catalog)',context);
+assert(!context.deviceData.devices.some(d=>d.value==='mps'));
+console.log('PASS: frozen CT also restricts device selection to its sealed CPU/CUDA support');

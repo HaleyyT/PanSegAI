@@ -288,7 +288,7 @@ def create_fold2_app(
             if (model == "nnunet" or mri_review) and configured_error is not None:
                 raise HTTPException(503, f"Model configuration is invalid: {configured_error}")
             try:
-                resolved_device = choose_device(requested_device if requested_device is not None else device, allow_mps=model == "nnunet" and not mri_review)
+                resolved_device = choose_device(requested_device if requested_device is not None else device, allow_mps=model == "nnunet" and not mri_review and not frozen_release)
             except (RuntimeError, ValueError) as exc:
                 raise HTTPException(400, str(exc)) from exc
             tta_enabled = not disable_tta if tta is None else tta
