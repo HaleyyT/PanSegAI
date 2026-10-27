@@ -272,11 +272,13 @@ function updateModelSelection() {
   const cpuCudaOnly = isTotal || isMri;
   const reviewOnly = Boolean(selected?.review_only);
   const researchRelease = Boolean(selected?.research_release);
+  const frozenRecipe = Boolean(selected?.frozen_recipe);
   const strategy = $('#inferenceStrategy');
   if (strategy) {
     strategy.closest('.field').hidden = !selected?.strategies?.includes('ensemble');
     strategy.disabled = busy || !serverReady || !researchRelease || isTotal;
     if (!researchRelease || isTotal) strategy.value = 'single';
+    if (frozenRecipe) { strategy.value = 'single'; strategy.disabled = true; }
   }
   setText('modelBinding', selected?.binding ? `${isMri ? 'MRI T2' : 'CT'} · fold ${selected.binding.fold ?? 2}${epochs ? ' · ' + epochs + ' epochs' : ''} · ${reviewOnly ? 'development review' : 'frozen checkpoint'}` : 'Awaiting deployment');
   setText('uploadModelScope', isMri ? (isTotal ? `MRI T2 / PRETRAINED COMPARATOR / ${researchRelease ? 'RESEARCH' : 'DEVELOPMENT REVIEW'}` : `MRI T2 / ${researchRelease ? 'RESEARCH INFERENCE' : 'DEVELOPMENT REVIEW'} / FOLD ${selected?.binding?.fold ?? 'PENDING'}`) : 'PANCREAS INTELLIGENCE / CT');
@@ -306,7 +308,15 @@ function updateModelSelection() {
   if (reviewOnly) { $('#uploadMode').value = 'verified'; setText('caseHelp', isTotal ? 'Enter an allowlisted MRI development case ID. Upstream pretraining exposure is unknown; general MRI uploads remain pending.' : 'Enter the verified MRI development case ID held out by this configured fold. General MRI uploads remain pending.'); }
   if ((isTotal && !isMri) || researchRelease) { $('#uploadMode').value = 'general'; setText('caseHelp', 'Choose a scan name. Training exposure of an unfamiliar upload is unverified.'); }
   if (isTotal) setText('modelBinding', `${isMri ? 'MRI T2 · full scan' : 'CT'} · upstream pretrained · training overlap unknown`);
-  $('#tta').disabled = !serverReady || busy || isTotal;
+  $('#tta').disabled = !serverReady || busy || isTotal || frozenRecipe;
+  if (frozenRecipe) {
+    $('#tta').value = 'true';
+    $('#uploadMode').value = 'general';
+    $('#uploadMode').querySelector('option[value="verified"]').disabled = true;
+    setText('modelBinding', `${isMri ? 'MRI T2' : 'CT'} · fold ${selected.binding.fold} · ${epochs} epochs · frozen checkpoint`);
+    setText('ttaHelp', 'TTA is enabled in this frozen model recipe.');
+    setText('caseHelp', 'Choose a scan name. Training exposure of an unfamiliar upload is unverified.');
+  }
   $('#device').disabled = !serverReady || busy;
   run.disabled = !serverReady || busy;
   if (!busy) setHealth(serverReady ? 'ready' : 'bad', selected?.reason || 'Model unavailable.');
@@ -474,7 +484,7 @@ function showServerResult(data) {
   setText('selectedLane', isEnsemble ? `${recordedName} · ensemble folds ${(selection?.folds || [0,1,2]).join(', ')}` : recordedFold === null ? `${recordedName} · upstream pretrained` : `${recordedName} · fold ${recordedFold}`);
   setText('topModel', isEnsemble ? `${recordedName} / Three-fold ensemble` : recordedFold === null ? recordedName : `${recordedName} / Fold ${recordedFold}`);
   setText('segmentation-title', data.case_id);
-  for (const [id, url] of [['maskDownload', data.mask], ['metadataDownload', data.metadata]]) {
+  for (const [id, url] of [['maskDownload', data.mask], ['metadataDownload', data.metadata], ['surface3dLink', data.surface3d], ['surfaceMeshLink', data.surface_mesh]]) {
     const link = $('#' + id); link.hidden = !url; if (url) link.href = API_BASE + url;
   }
   $('#exportButton').disabled = !data.viewer;
@@ -524,6 +534,7 @@ function showServerResult(data) {
 }
 
 function clearResult() {
+  for (const id of ['surface3dLink', 'surfaceMeshLink']) $('#' + id).hidden = true;
   completedRun = null;
   sliceStack = null;
   sliceRequest++;
