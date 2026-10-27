@@ -105,6 +105,15 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument('--max-runtime-seconds',type=float)
     verify.add_argument('--minimum-mask-dice',type=float,default=0.999)
     verify.add_argument('--output',type=Path,required=True,help='New JSON verification report; existing files are not replaced.')
+    surface = commands.add_parser('render3d', help='Render an existing prediction mask without new inference.')
+    surface.add_argument('--mask',type=Path,required=True)
+    surface.add_argument('--out',type=Path,required=True)
+    surface.add_argument('--title',default='PanSegAI predicted surface')
+    score = commands.add_parser('evaluate-case',help='Score a saved native-grid mask without new inference.')
+    score.add_argument('--prediction',type=Path,required=True)
+    score.add_argument('--reference',type=Path,required=True)
+    score.add_argument('--target',choices=['ct_union','ct_pancreas','mri_pancreas'],required=True)
+    score.add_argument('--output',type=Path,required=True)
     from pansegai.cli.demo import add_commands
     add_commands(commands)
 
@@ -152,6 +161,9 @@ def _run_infer(arguments: argparse.Namespace) -> int:
             arguments.output=folder/(stem+'_pancreas.nii.gz')
             if arguments.reference is not None and arguments.overlay_dir is None:
                 arguments.overlay_dir=folder/(stem+'_report')
+        from pansegai.inference.frozen import is_frozen_bundle, run_frozen_cli
+        if is_frozen_bundle(arguments.model_bundle):
+            return run_frozen_cli(arguments)
         model_id = arguments.model or ("nnunet" if arguments.backend == "nnunetv2" else "totalsegmentator")
         selected_model = get_model(model_id, arguments.modality)
         if arguments.backend and selected_model.backend != arguments.backend:
@@ -452,12 +464,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
     parser = build_parser()
     tokens=list(sys.argv[1:] if argv is None else argv)
-    known={'infer','models','serve','verify-run','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
+    known={'infer','models','serve','verify-run','render3d','evaluate-case','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
     if tokens and not tokens[0].startswith('-') and tokens[0] not in known:
         if tokens[0].lower().endswith(('.nii','.nii.gz')) or Path(tokens[0]).exists():
             tokens=['infer','--input',tokens[0],*tokens[1:]]
     arguments = parser.parse_args(tokens)
     arguments._provided_options = {token.split('=', 1)[0] for token in tokens if token.startswith('--')}
+    if arguments.command in {'render3d','evaluate-case'}:
+        try:
+            if arguments.command=='render3d':
+                from pansegai.visualization.surface import render_surface
+                report=render_surface(arguments.mask,arguments.out,title=arguments.title)
+                print(json.dumps(report,indent=2))
+                print('3D viewer:',arguments.out.resolve()/'index.html')
+            else:
+                from pansegai.inference.demo import map_reference_labels,live_binary_metrics
+                from pansegai.evaluation.acceptance import digest
+                if arguments.output.exists():raise ValueError('Evaluation output already exists; choose a new path.')
+                mapping={'0':0,'1':1,**({'2':1 if arguments.target=='ct_union' else 0} if arguments.target.startswith('ct_') else {})}
+                with TemporaryDirectory(prefix='pansegai-score-') as temporary:
+                    reference=map_reference_labels(reference_path=arguments.reference,image_path=arguments.prediction,target_mapping=mapping,output_path=Path(temporary)/'mapped.nii.gz')
+                    report=live_binary_metrics(arguments.prediction,reference)
+                report.update(target=arguments.target,prediction_sha256=digest(arguments.prediction),reference_sha256=digest(arguments.reference),scope='Saved-mask scoring in original image space; no new inference')
+                arguments.output.parent.mkdir(parents=True,exist_ok=True)
+                arguments.output.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+            return 0
+        except (ValueError,OSError,KeyError,TypeError,ImportError) as exc:
+            print(f'error: {exc}',file=sys.stderr);return 2
     if arguments.command=='serve':
         try:
             import uvicorn
@@ -483,11 +516,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         contract, error = {}, None
         if arguments.model_bundle is not None:
             try:
-                contract, _, _ = (MRIReleaseBackend(arguments.model_bundle,policy_path=arguments.mri_release_policy) if arguments.modality=='MRI_T2' and arguments.mri_release_policy else NNUNetV2Backend(arguments.model_bundle))._load_contract()
+                from pansegai.inference.frozen import is_frozen_bundle, load_binding
+                if is_frozen_bundle(arguments.model_bundle):
+                    contract, _, _ = load_binding(arguments.model_bundle, check_runtime=True)
+                else:
+                    contract, _, _ = (MRIReleaseBackend(arguments.model_bundle,policy_path=arguments.mri_release_policy) if arguments.modality=='MRI_T2' and arguments.mri_release_policy else NNUNetV2Backend(arguments.model_bundle))._load_contract()
             except (OSError, ValueError, RuntimeError) as exc:
                 error = str(exc)
         catalog = model_catalog(modality=arguments.modality, interface="cli",
                                 nnunet_ready=bool(contract), nnunet_error=error, contract=contract)
+        from pansegai.inference.frozen import is_frozen_bundle, frozen_catalog
+        if is_frozen_bundle(arguments.model_bundle):
+            catalog = frozen_catalog(contract, modality=arguments.modality, error=error)
         if arguments.modality=='MRI_T2' and arguments.mri_release_policy:
             for record in catalog:
                 record['available']=bool(contract) and (record['id']=='nnunet' or record['id']=='totalsegmentator' and total_adapter_ready())
