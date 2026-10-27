@@ -120,7 +120,9 @@ def configure_inference(arguments) -> None:
         setattr(arguments, field, path)
     from pansegai.inference.frozen import is_frozen_bundle
     frozen = is_frozen_bundle(arguments.model_bundle)
-    if modality == 'MRI_T2' and not profile.get('mri_release_policy') and not frozen:
+    from pansegai.inference.pretrained import is_pretrained_bundle
+    pretrained = is_pretrained_bundle(arguments.model_bundle)
+    if modality == 'MRI_T2' and not profile.get('mri_release_policy') and not (frozen or pretrained):
         raise ValueError('Configured MRI CLI inference requires a verified MRI research release policy or frozen bundle.')
     tta_off = profile.get('disable_tta', False if frozen else modality == 'MRI_T2')
     if frozen and strategy != 'single':
@@ -138,7 +140,7 @@ def configure_inference(arguments) -> None:
         if flag not in explicit:
             setattr(arguments, field, profile.get(field, 1))
     if arguments.model is None and arguments.backend is None:
-        arguments.model = 'nnunet'
+        arguments.model = 'totalsegmentator' if pretrained else 'nnunet'
     arguments._routed_run = True
     arguments._modality_declaration = declaration or {
         'source': 'EXPLICIT_CLI_DECLARATION', 'modality': modality,

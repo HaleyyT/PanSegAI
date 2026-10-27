@@ -178,6 +178,9 @@ def _run_infer(arguments: argparse.Namespace) -> int:
         from pansegai.inference.frozen import is_frozen_bundle, run_frozen_cli
         if is_frozen_bundle(arguments.model_bundle):
             return run_frozen_cli(arguments)
+        from pansegai.inference.pretrained import is_pretrained_bundle, run_pretrained_cli
+        if is_pretrained_bundle(arguments.model_bundle):
+            return run_pretrained_cli(arguments)
         model_id = arguments.model or ("nnunet" if arguments.backend == "nnunetv2" else "totalsegmentator")
         selected_model = get_model(model_id, arguments.modality)
         if arguments.backend and selected_model.backend != arguments.backend:

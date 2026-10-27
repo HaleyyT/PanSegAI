@@ -311,7 +311,8 @@ def render_demo_views(
     for panel, index in zip(axes, selected["axial"], strict=True):
         _draw_slice(panel, image_data, prediction_data, reference_data, plane_axis=2, index=index, limits=limits, colours=colours)
     figure.suptitle(title)
-    figure.legend(handles=legend, loc="lower center", ncol=min(4, len(legend)))
+    if legend:
+        figure.legend(handles=legend, loc="lower center", ncol=min(4, len(legend)))
     figure.tight_layout(rect=(0, 0.08, 1, 0.94))
     axial = destination / "overlay_axial.png"
     figure.savefig(axial, dpi=160, bbox_inches="tight")
@@ -322,7 +323,8 @@ def render_demo_views(
         figure, panel = plt.subplots(figsize=(7, 6))
         _draw_slice(panel, image_data, prediction_data, reference_data, plane_axis=plane_axis, index=selected[name][0], limits=limits, colours=colours)
         figure.suptitle(title)
-        figure.legend(handles=legend, loc="lower center", ncol=min(4, len(legend)))
+        if legend:
+            figure.legend(handles=legend, loc="lower center", ncol=min(4, len(legend)))
         figure.tight_layout(rect=(0, 0.08, 1, 0.94))
         paths[name] = destination / f"overlay_{name}.png"
         figure.savefig(paths[name], dpi=160, bbox_inches="tight")

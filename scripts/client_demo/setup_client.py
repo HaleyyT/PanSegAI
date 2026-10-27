@@ -13,6 +13,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--venv', type=Path, default=Path('.venv-client'))
     p.add_argument('--wheelhouse', type=Path, help='Optional wheel directory for offline installation on this OS/Python/architecture.')
+    p.add_argument('--comparators', action='store_true', help='Also install pinned TotalSegmentator CT/MRI dependencies before offline use.')
     a = p.parse_args()
     if sys.version_info[:2] != (3, 11):
         p.error('Use Python 3.11: Windows: py -3.11; macOS/Linux: python3.11.')
@@ -34,12 +35,14 @@ def main():
     if os.name == 'nt' or sys.platform.startswith('linux'):
         pip('install', *location, *([] if a.wheelhouse else ['--index-url', 'https://download.pytorch.org/whl/cpu']),
             'torch==2.13.0', 'torchvision==0.28.0')
-    pip('install', *location, '-r', root/'requirements/client-cpu.txt')
+    requirements='client-cpu-totalseg.txt' if a.comparators else 'client-cpu.txt'
+    pip('install', *location, '-r', root/'requirements'/requirements)
     pip('install', '--no-deps', '--no-build-isolation', root)
     pip('check')
     subprocess.run([str(python), '-m', 'pansegai.cli.main', '--help'], check=True)
     print(f'CPU environment ready: {python}')
-    print(f'Next: "{python}" scripts/client_demo/rehearse.py --bundle <handover-folder> --out <new-results-folder>')
+    print(f'Next: "{python}" scripts/client_demo/verify_models.py --handover <handover-folder>' + (' --comparators' if a.comparators else ''))
+    print('Then follow CLIENT_START_HERE.md for the selected single-checkpoint CPU workflow.')
 
 
 if __name__ == '__main__':

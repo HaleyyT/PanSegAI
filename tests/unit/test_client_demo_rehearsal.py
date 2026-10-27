@@ -48,6 +48,28 @@ def test_offline_hook_blocks_connections_in_child_process():
     assert 'Python network access is disabled' in result.stderr
 
 
+@pytest.mark.skipif(not hasattr(__import__('socket'), 'AF_UNIX'), reason='Unix sockets unavailable')
+def test_offline_hook_allows_local_ipc_but_blocks_internet_and_loopback():
+    import pansegai.runtime_offline as offline
+    env = {**os.environ, 'PANSEGAI_OFFLINE': '1', 'PYTHONPATH': str(Path(offline.__file__).parent)}
+    code = '''
+import socket, sys
+with socket.socket(socket.AF_UNIX) as local:
+    sys.audit('socket.connect', local, '/tmp/technical-audit-only-no-connection')
+for family, address in [(socket.AF_INET, ('127.0.0.1', 80)),
+                        (socket.AF_INET, ('192.0.2.1', 443)),
+                        (socket.AF_INET6, ('::1', 80))]:
+    with socket.socket(family) as connection:
+        try:
+            sys.audit('socket.connect', connection, address)
+        except PermissionError:
+            continue
+        raise AssertionError('IP connection was permitted')
+'''
+    result = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.mark.parametrize('value',[[],None,'not an object'])
 def test_malformed_mri_binding_is_a_clear_validation_error(bundle,value):
     (bundle.root/'mri_review_contract.json').write_text(json.dumps(value))

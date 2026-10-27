@@ -17,8 +17,15 @@ import numpy as np
 from .backends import BackendResult, _sha256_file
 
 ACCEPTED = {
-    'CT': ('nnunet_reference_ct_single', '222993b3a7ca4200d0e61a2fc47ec1a45fd862c2fbfd3749e441ca0bdbe9e047'),
-    'MRI_T2': ('nnunet_reference_mri_single', '3fe6e43422b23acb826007a505ac9b191b8cd4b317d78e2f9d0eccb7af10be65'),
+    'CT': ('nnunet_reference_ct_single', '57976d076b77d33a70834e2bbd6ba8138263e7fe7194af4a86c2036336dc24a1'),
+    'MRI_T2': ('nnunet_reference_mri_single', '25f410ff0565b7ec9fd3c489eb9b4317d1a1194401772852aff018308e4d4d71'),
+}
+
+# Retain Ansh's earlier exact seals. The new delivery seals bind the same
+# selected checkpoints, validation evidence and an explicit local CPU profile.
+LEGACY_ACCEPTED = {
+    'CT': '222993b3a7ca4200d0e61a2fc47ec1a45fd862c2fbfd3749e441ca0bdbe9e047',
+    'MRI_T2': '3fe6e43422b23acb826007a505ac9b191b8cd4b317d78e2f9d0eccb7af10be65',
 }
 
 
@@ -41,8 +48,10 @@ def _load_binding(root, *, check_runtime=False):
         raise ValueError('Unknown frozen model binding.')
     model_id, digest = ACCEPTED[modality]
     freeze_path = root / 'model_freeze.json'
-    if _sha256_file(freeze_path) != digest:
+    actual_digest = _sha256_file(freeze_path)
+    if actual_digest not in {digest, LEGACY_ACCEPTED[modality]}:
         raise ValueError('Model freeze differs from the preselected release.')
+    digest = actual_digest
     freeze = json.loads(freeze_path.read_text())
     if freeze.get('status') != 'FROZEN':
         raise ValueError('Model recipe is not frozen.')
