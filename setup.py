@@ -10,7 +10,7 @@ class BuildWithStudio(build_py):
         root = Path(__file__).parent
         destination = Path(self.build_lib) / 'pansegai' / 'web' / 'static'
         destination.mkdir(parents=True, exist_ok=True)
-        for name in ('live.html', 'live.css', 'live.js'):
+        for name in ('live.html', 'live.css', 'live.js', 'surface.js', 'surface.css', 'surface-panel.html'):
             shutil.copy2(root / 'prototype' / name, destination / name)
         shutil.copytree(root / 'prototype' / 'assets', destination / 'assets', dirs_exist_ok=True)
 

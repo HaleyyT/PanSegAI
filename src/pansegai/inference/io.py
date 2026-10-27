@@ -50,6 +50,12 @@ def load_nifti_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
 
     if ((not np.isfinite(spacing).all()) or (np.any(spacing <= 0))):
         raise ValueError("Input voxel spacing must be finite and positive.")
+    affine_spacing = np.linalg.norm(affine[:3, :3], axis=0)
+    if not np.allclose(spacing, affine_spacing, atol=1e-4, rtol=1e-5):
+        raise ValueError('Input header spacing conflicts with its affine; repair acquisition geometry upstream rather than guessing.')
+    directions = affine[:3, :3] / affine_spacing
+    if not np.allclose(directions.T @ directions, np.eye(3), atol=1e-4, rtol=0):
+        raise ValueError('Sheared/non-orthogonal input grid is unsupported for inference; supply a verified regular acquisition grid.')
 
     # Read the payload as well as the header, without filling NiBabel's cache.
     try:

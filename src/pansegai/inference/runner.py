@@ -105,6 +105,7 @@ def run_inference(input_path: Path, output_path: Path, *, backend: InferenceBack
             "schema_version": 1,
             "modality": modality,
             "status": "success",
+            "network_policy": "PYTHON_NETWORK_DENIED" if os.environ.get('PANSEGAI_OFFLINE_GUARD_ACTIVE') == '1' else "NOT_ENFORCED_BY_THIS_PROCESS",
             "started_at_utc": started_at.isoformat(),
             "completed_at_utc": completed_at.isoformat(),
             "runtime_seconds": {"inference": round(inference_seconds, 6), "total_until_metadata": round(perf_counter() - run_started, 6,),},

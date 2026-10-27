@@ -1,6 +1,10 @@
 include prototype/live.html prototype/live.css prototype/live.js
+include prototype/surface.js prototype/surface.css prototype/surface-panel.html
 recursive-include prototype/assets *.png
 include docs/deployment/client_cli.md
+include docs/deployment/3d_mask_viewer.md
+include docs/deployment/mri_cpu_client_demo.md
+include requirements/client-cpu.txt
 recursive-include scripts/client_demo *.py
 recursive-include scripts/client_demo *.md
 include scripts/build_client_demo.py

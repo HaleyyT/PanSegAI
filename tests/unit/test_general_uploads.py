@@ -84,6 +84,40 @@ def test_general_compressed_scan_with_raw_reference(upload_api, tmp_path):
     assert seen==[None]
 
 
+def test_lazy_3d_surface_saved_restore_download_and_no_new_inference(upload_api):
+    api, image, _, seen = upload_api
+    data = post(api, image).json()
+    mask_before = api.get(data['mask']).content
+    metadata_before = api.get(data['metadata']).content
+    mesh = api.get(data['surface_url'])
+    assert mesh.status_code == 200, mesh.text
+    assert mesh.json()['foreground_voxels'] == data['metrics']['predicted_foreground_voxels']
+    assert mesh.json()['mask_sha256'] == api.get(data['metadata']).json()['output']['sha256']
+    assert mesh.json()['indices']
+    report = api.get(data['surface_download_url'])
+    assert report.status_code == 200
+    assert 'attachment;' in report.headers['content-disposition']
+    assert '<script id="surface-data"' in report.text
+    restored = api.get(api.get('/api/results').json()[0]['url']).json()
+    assert restored['surface_url'] == data['surface_url']
+    assert api.get(data['mask']).content == mask_before
+    assert api.get(data['metadata']).content == metadata_before
+    assert seen == [None], 'Viewing or downloading a surface must never invoke the model'
+    assert api.get('/surface.js').status_code == api.get('/surface.css').status_code == 200
+
+
+def test_3d_hash_tampering_refused_without_breaking_saved_slices(upload_api, tmp_path):
+    api, image, _, seen = upload_api
+    data = post(api, image).json()
+    mask = next((tmp_path/'out').glob('*/prediction.nii.gz'))
+    volume(mask, value=0)
+    response = api.get(data['surface_url'])
+    assert response.status_code == 400
+    assert 'SHA-256' in response.json()['detail']
+    assert api.get(data['axial']).status_code == 200
+    assert seen == [None]
+
+
 @pytest.mark.parametrize('kind', ['4d','nan','fractional_reference','mismatched_reference','invalid_file'])
 def test_invalid_upload_rejected_before_model(upload_api, tmp_path, kind):
     api, image, _, seen = upload_api

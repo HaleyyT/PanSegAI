@@ -28,6 +28,8 @@ def test_routed_health_and_requests_use_separate_factories_and_shared_lock(tmp_p
     assert calls[0]['shared_inference_lock'] is calls[1]['shared_inference_lock']
     assert calls[0]['mri_release_policy'] is None and calls[1]['mri_release_policy']==tmp_path/'mri/policy.json'
     assert c.get('/live.js').status_code==200
+    assert c.get('/surface.js').status_code==200
+    assert c.get('/surface.css').status_code==200
 
 def test_bad_routes_and_ct_policy_are_refused(tmp_path):
     for routes in [{},{'MRI_T1':{}},{'CT':{'model_bundle':'ct','protocol_manifest':'ct.csv','mri_release_policy':'wrong'}}]:

@@ -37,6 +37,7 @@ from pansegai.inference.registry import model_catalog, require_web_selection, to
 from pansegai.inference.cancellation import RunCancellation, InferenceCancelled
 from pansegai.inference.uploads import classify_upload, validate_case_id
 from pansegai.web.slice_stack import export_slice_stack
+from pansegai.web.surface import mount_surface_routes
 
 
 def device_options() -> list[dict[str, object]]:
@@ -131,6 +132,7 @@ def create_fold2_app(
     )
     app.mount("/assets", StaticFiles(directory=prototype / "assets"), name="assets")
     app.mount("/results", StaticFiles(directory=outputs), name="results")
+    mount_surface_routes(app, outputs)
 
     @app.get("/", include_in_schema=False)
     @app.get("/live.html", include_in_schema=False)
@@ -145,6 +147,14 @@ def create_fold2_app(
     @app.get("/live.js", include_in_schema=False)
     def javascript() -> FileResponse:
         return FileResponse(prototype / "live.js", media_type="text/javascript")
+
+    @app.get('/surface.js', include_in_schema=False)
+    def surface_javascript() -> FileResponse:
+        return FileResponse(prototype / 'surface.js', media_type='text/javascript')
+
+    @app.get('/surface.css', include_in_schema=False)
+    def surface_stylesheet() -> FileResponse:
+        return FileResponse(prototype / 'surface.css', media_type='text/css')
 
     @app.get("/healthz")
     def health() -> dict[str, object]:
@@ -204,6 +214,8 @@ def create_fold2_app(
             # from the saved prediction, without rerunning or inventing scores.
             if "prediction_volume_ml" not in metrics and (folder / "prediction.nii.gz").is_file():
                 data["metrics"] = {**prediction_metrics(folder / "prediction.nii.gz"), **metrics}
+            data['surface_url'] = f'/api/results/{job_id}/surface'
+            data['surface_download_url'] = f'/api/results/{job_id}/surface.html'
             return data
         except FileNotFoundError as exc:
             raise HTTPException(404, "Saved result not found.") from exc
@@ -290,7 +302,7 @@ def create_fold2_app(
                         active_contract = contract if model == "nnunet" else {"frozen_manifest_sha256": protocol_digest, "target_mapping": {"0": 0, "1": 1, "2": 1}, "target_mapping_version": "whole_pancreas_union_reference"}
                         if mri_release:
                             active_contract=contract
-                            upload_context=classify_mri_upload(image_path,case_id=case_id,protocol_manifest=protocol_manifest,contract=contract,strategy=inference_strategy)
+                            upload_context=classify_mri_upload(image_path,case_id=case_id,protocol_manifest=protocol_manifest,contract=contract,strategy=inference_strategy,policy_path=mri_release_policy)
                         else:
                             upload_context = classify_upload(image_path, case_id=case_id, original_filename=image.filename or "", protocol_manifest=protocol_manifest, contract=active_contract)
                         if model == "totalsegmentator":
@@ -358,6 +370,8 @@ def create_fold2_app(
             base = f"/results/{job_id}"
             metadata = json.loads((destination / "prediction.json").read_text())
             response = {"reference_present": reference_path is not None, "upload_context": upload_context, "result_kind": "fresh", "runtime_seconds": round(perf_counter() - started, 3), "provenance": metadata, "metadata": f"{base}/prediction.json", "device": resolved_device, "requested_device": requested_device if requested_device is not None else device, "slice_stack": {**slice_stack, "base_url": f"{base}/slices"}, "case_id": case_id, "metrics": metrics, "mask": f"{base}/prediction.nii.gz", "viewer": f"{base}/index.html", "axial": f"{base}/overlay_axial.png", "coronal": f"{base}/overlay_coronal.png", "sagittal": f"{base}/overlay_sagittal.png"}
+            response['surface_url'] = f'/api/results/{job_id}/surface'
+            response['surface_download_url'] = f'/api/results/{job_id}/surface.html'
             with state_lock:
                 cancellation.check()
                 (destination / "response.json").write_text(json.dumps(response, indent=2) + "\n")

@@ -10,7 +10,7 @@ from pansegai.inference.backends import _sha256_file
 
 MODALITIES = {'CT', 'MRI_T2'}
 PROFILE_KEYS = {'model_bundle', 'protocol_manifest', 'mri_release_policy', 'device',
-                'disable_tta', 'preprocessing_workers', 'export_workers'}
+                'disable_tta', 'preprocessing_workers', 'export_workers', 'inference_strategy'}
 
 
 def _read_object(path: Path, *, limit: int) -> dict:
@@ -100,6 +100,12 @@ def configure_inference(arguments) -> None:
     if modality not in routes:
         raise ValueError(f'No configured {modality} route; no fallback is permitted.')
     profile = routes[modality]
+    strategy = profile.get('inference_strategy', 'single')
+    if strategy not in {'single', 'ensemble'} or (modality != 'MRI_T2' and strategy != 'single'):
+        raise ValueError('Only MRI_T2 supports a configured three-fold ensemble.')
+    if '--inference-strategy' in explicit and arguments.inference_strategy != strategy:
+        raise ValueError('Explicit inference strategy conflicts with the configured recipe.')
+    arguments.inference_strategy = strategy
     if modality == 'MRI_T2' and not profile.get('mri_release_policy'):
         raise ValueError('Configured MRI CLI inference requires a verified MRI research release policy.')
     for field in ('model_bundle', 'protocol_manifest', 'mri_release_policy'):

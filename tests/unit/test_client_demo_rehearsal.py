@@ -1,0 +1,55 @@
+"""Portable MRI bindings, recorded training exclusion and offline enforcement."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from test_mri_release import release
+from test_mri_review import bundle, sha
+from pansegai.inference.mri import MRIReviewBackend
+from pansegai.inference.mri_release import load_release_policy
+
+
+def test_mri_binding_is_portable_without_rehashing_model_assets(bundle):
+    path=bundle.root/'mri_review_contract.json'
+    contract=json.loads(path.read_text())
+    for key in ['checkpoint_path','results_root','trained_dataset_path','snapshot_path','preprocessing_contract_path','artifact_integrity_path']:
+        contract[key]=os.path.relpath(contract[key],bundle.root)
+    path.write_text(json.dumps(contract))
+    resolved,_,checkpoint=MRIReviewBackend(bundle.root)._load_contract()
+    assert checkpoint==Path(bundle.contract['checkpoint_path'])
+    assert resolved['checkpoint_final_sha256']==bundle.contract['checkpoint_final_sha256']
+
+
+def test_demo_replay_rejects_training_or_validation_exposure(release):
+    policy=json.loads(release.policy.read_text());entries=[]
+    for fold in range(3):
+        file=release.root/f'training{fold}.json'
+        file.write_text(json.dumps({'fold':fold,'checkpoint_sha256':policy['checkpoint_sha256'][str(fold)],'split':{'train':['TRAIN'],'val':['VAL']}}))
+        entries.append({'path':file.name,'sha256':sha(file)})
+    policy['client_demo_cases']=[{'scope':'CLIENT_DEMONSTRATION_REPLAY','case_id':'UNSEEN','training_evidence':entries}]
+    release.policy.write_text(json.dumps(policy))
+    assert load_release_policy(release.policy,release.fold0)['client_demo_cases']
+    for field in ['train','val']:
+        file=release.root/'training0.json';d=json.loads(file.read_text());d['split'][field]=['UNSEEN'];file.write_text(json.dumps(d))
+        entries[0]['sha256']=sha(file);release.policy.write_text(json.dumps(policy))
+        with pytest.raises(ValueError,match='training or validation'):load_release_policy(release.policy,release.fold0)
+        d['split'][field]=[];file.write_text(json.dumps(d));entries[0]['sha256']=sha(file)
+
+
+def test_offline_hook_blocks_connections_in_child_process():
+    import pansegai.runtime_offline as offline
+    env=os.environ.copy();env['PANSEGAI_OFFLINE']='1';env['PYTHONPATH']=str(Path(offline.__file__).parent)
+    result=subprocess.run([sys.executable,'-c',"import os,socket; assert os.environ['PANSEGAI_OFFLINE_GUARD_ACTIVE']=='1'; socket.create_connection(('example.com',443))"],env=env,capture_output=True,text=True)
+    assert result.returncode!=0
+    assert 'Python network access is disabled' in result.stderr
+
+
+def test_cpu_lock_has_no_cuda_or_unpinned_requirements():
+    root=Path(__file__).resolve().parents[2]
+    for line in (root/'requirements/client-cpu.txt').read_text().splitlines():
+        if not line or line.startswith('#'):continue
+        assert '==' in line and '+cu' not in line and 'nvidia-' not in line.lower()

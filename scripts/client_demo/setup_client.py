@@ -1,0 +1,46 @@
+"""Python 3.11 setup for Windows, macOS and Linux; run from a fresh clone."""
+from pathlib import Path
+import argparse
+import os
+import hashlib
+import json
+import subprocess
+import sys
+import venv
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--venv', type=Path, default=Path('.venv-client'))
+    p.add_argument('--wheelhouse', type=Path, help='Optional wheel directory for offline installation on this OS/Python/architecture.')
+    a = p.parse_args()
+    if sys.version_info[:2] != (3, 11):
+        p.error('Use Python 3.11: Windows: py -3.11; macOS/Linux: python3.11.')
+    root = Path(__file__).resolve().parents[2]
+    if a.wheelhouse:
+        inventory=json.loads((a.wheelhouse/'wheelhouse.json').read_text())
+        for name,digest in inventory['files'].items():
+            path=(a.wheelhouse/name).resolve()
+            if not path.is_relative_to(a.wheelhouse.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
+                p.error(f'Offline wheel hash mismatch: {name}')
+    env = a.venv.resolve()
+    if env.exists():
+        p.error('Choose a new environment directory; existing environments are not modified.')
+    venv.EnvBuilder(with_pip=True).create(env)
+    python = env / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    def pip(*args):
+        subprocess.run([str(python), '-m', 'pip', *map(str, args)], check=True, cwd=root)
+    location = ['--no-index', '--find-links', str(a.wheelhouse.resolve())] if a.wheelhouse else []
+    if os.name == 'nt' or sys.platform.startswith('linux'):
+        pip('install', *location, *([] if a.wheelhouse else ['--index-url', 'https://download.pytorch.org/whl/cpu']),
+            'torch==2.13.0', 'torchvision==0.28.0')
+    pip('install', *location, '-r', root/'requirements/client-cpu.txt')
+    pip('install', '--no-deps', '--no-build-isolation', root)
+    pip('check')
+    subprocess.run([str(python), '-m', 'pansegai.cli.main', '--help'], check=True)
+    print(f'CPU environment ready: {python}')
+    print(f'Next: "{python}" scripts/client_demo/rehearse.py --bundle <handover-folder> --out <new-results-folder>')
+
+
+if __name__ == '__main__':
+    main()

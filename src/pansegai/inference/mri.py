@@ -16,6 +16,14 @@ class MRIReviewBackend(NNUNetV2Backend):
     def _load_contract(self):
         root = self.bundle_root.expanduser().resolve()
         contract = json.loads((root / 'mri_review_contract.json').read_text())
+        # Portable handovers keep asset paths relative to the binding directory.
+        # Only path resolution changes; all original asset hashes remain checked.
+        for key in ('checkpoint_path', 'results_root', 'trained_dataset_path', 'snapshot_path',
+                    'preprocessing_contract_path', 'artifact_integrity_path', 'protocol_manifest_path'):
+            if key in contract:
+                value = Path(contract[key]).expanduser()
+                contract[key] = str((value if value.is_absolute() else root / value).resolve())
+        contract['review_bundle_root'] = str(root)
         required = {'scope', 'modality', 'release_approved', 'target_mapping', 'target_mapping_version', 'fold', 'trainer', 'configuration', 'dataset_id', 'plans_identifier', 'checkpoint_path', 'checkpoint_final_sha256', 'results_root', 'plans_sha256', 'dataset_sha256', 'model_dataset_sha256', 'trained_dataset_path', 'snapshot_path', 'snapshot_sha256', 'preprocessing_contract_path', 'preprocessing_contract_sha256', 'artifact_integrity_path', 'artifact_integrity_sha256', 'frozen_manifest_sha256', 'review_cases'}
         if not isinstance(contract, dict) or required.difference(contract):
             raise ValueError('MRI review contract is missing required binding fields.')

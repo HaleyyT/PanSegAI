@@ -1,0 +1,16 @@
+.surface-shell{margin-top:24px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text)}
+.surface-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.surface-heading h2{font-size:1.2rem;margin:0 0 6px;letter-spacing:0}
+.surface-heading p{margin:0;color:var(--muted)}
+.surface-shell [data-surface-status]{font-size:.9rem;color:var(--muted);line-height:1.5}
+.surface-stage{position:relative;height:clamp(280px,45vw,460px);overflow:hidden;border:1px solid #42554e;border-radius:10px;background:#101b20}
+.surface-stage [data-surface-canvas]{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.surface-stage [data-surface-canvas]:active{cursor:grabbing}
+.surface-stage [data-surface-canvas]:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
+.surface-stage .surface-axes{position:absolute;bottom:10px;right:10px;width:110px;height:110px;pointer-events:none}
+.surface-coordinate{position:absolute;left:14px;bottom:12px;color:#d7e8e3;font-size:.75rem;pointer-events:none}
+.surface-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.surface-controls button{min-width:38px;min-height:38px}
+.surface-help,.surface-note{font-size:.8rem;color:var(--muted);line-height:1.6;margin:12px 0}
+.surface-shell a{display:inline-block;margin-top:4px;color:var(--accent)}
+@media(max-width:600px){.surface-shell{padding:14px}.surface-heading{align-items:flex-start}.surface-stage{height:300px}}

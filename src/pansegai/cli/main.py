@@ -117,6 +117,10 @@ def build_parser() -> argparse.ArgumentParser:
     visualize.add_argument("--output", type=Path, required=True, help="PNG path to save.",)
     visualize.add_argument("--interactive", action="store_true", help="Keep prompting for a new slice, plane or mode until you quit.",)
 
+    surface = commands.add_parser('visualize-3d', help='Export a binary mask as a standalone offline 3D HTML view.')
+    surface.add_argument('--mask', type=Path, required=True, help='Predicted binary NIfTI mask; no inference is run.')
+    surface.add_argument('--output', type=Path, required=True, help='New self-contained .html file; existing files are refused.')
+
     commands.add_parser("review", help="Step-by-step guided walkthrough (uses the bundled sample result).", description="Interactive walkthrough: choose a scan, choose a plane and slice, save the generated mask (.nii.gz) to a folder, then optionally save mask-only or scan+mask overlay pictures there. Live segmentation isn't connected yet, so the mask and pictures come from the bundled sample files.",)
     return parser
 
@@ -184,7 +188,7 @@ def _run_infer(arguments: argparse.Namespace) -> int:
                 raise ValueError('MRI release requires --model-bundle pointing to verified fold_0.')
             probe=MRIReleaseBackend(arguments.model_bundle, policy_path=arguments.mri_release_policy, strategy=arguments.inference_strategy)
             contract,_,_=probe._load_contract()
-            release_context=classify_mri_upload(arguments.input,case_id=arguments.demo_case_id or arguments.input.name.removesuffix('.gz').removesuffix('.nii'),protocol_manifest=arguments.protocol_manifest or Path(contract['protocol_manifest_path']),contract=contract,strategy=arguments.inference_strategy)
+            release_context=classify_mri_upload(arguments.input,case_id=arguments.demo_case_id or arguments.input.name.removesuffix('.gz').removesuffix('.nii'),protocol_manifest=arguments.protocol_manifest or Path(contract['protocol_manifest_path']),contract=contract,strategy=arguments.inference_strategy,policy_path=arguments.mri_release_policy)
             if arguments.fast: raise ValueError('MRI comparator uses standard total_mr; --fast is unsupported.')
         if mri_review:
             if arguments.model_bundle is None or arguments.demo_case_id is None or arguments.protocol_manifest is None:
@@ -220,8 +224,9 @@ def _run_infer(arguments: argparse.Namespace) -> int:
         else:
             backend = TotalSegmentatorBackend(fast=arguments.fast, **({'task': 'total_mr', 'cancellation': RunCancellation()} if mri_review or mri_release else {}))
             device = choose_device(arguments.device, allow_mps=False)
-        print(f"Resolved inference device: {device}")
+        print(f"Resolved inference device: {device}", flush=True)
         declaration=getattr(arguments, '_modality_declaration', None) or {}
+        print(f"Modality: {arguments.modality} · source: {declaration.get('source', 'explicit/legacy selection')}", flush=True)
         artifacts = run_inference(arguments.input, arguments.output, backend=backend, device=device, overwrite=arguments.overwrite, **({'modality': 'MRI_T2'} if mri_review or mri_release else {}), **({'expected_input_sha256': declaration['input_sha256']} if declaration.get('input_sha256') else {}))
         if artifacts.metadata_path.is_file():
             metadata = json.loads(artifacts.metadata_path.read_text())
@@ -293,6 +298,9 @@ def _run_infer(arguments: argparse.Namespace) -> int:
         checkpoint=completed.get('model_selection', {}).get('checkpoint_sha256')
         if checkpoint:
             print(f'Checkpoint SHA-256: {checkpoint}')
+        elif completed.get('backend', {}).get('members'):
+            for member in completed['backend']['members']:
+                print(f"Checkpoint fold {member['fold']} SHA-256: {member['checkpoint_sha256']}")
         measurements=completed.get('prediction_measurements',{})
         if measurements:
             print(f"Predicted pancreas volume: {measurements['prediction_volume_ml']:.2f} mL")
@@ -452,7 +460,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
     parser = build_parser()
     tokens=list(sys.argv[1:] if argv is None else argv)
-    known={'infer','models','serve','verify-run','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
+    known={'infer','models','serve','verify-run','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize','visualize-3d'}
     if tokens and not tokens[0].startswith('-') and tokens[0] not in known:
         if tokens[0].lower().endswith(('.nii','.nii.gz')) or Path(tokens[0]).exists():
             tokens=['infer','--input',tokens[0],*tokens[1:]]
@@ -530,6 +538,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if (arguments.command == "visualize"):
         return _run_visualize(arguments)
+
+    if arguments.command == 'visualize-3d':
+        from pansegai.visualization.surface import export_surface_html
+        try:
+            result = export_surface_html(arguments.mask, arguments.output)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f'Could not create 3D view: {exc}', file=sys.stderr)
+            return 2
+        print(f'Saved offline 3D prediction view to {result}')
+        return 0
 
     if (arguments.command == "review"):
         return review.run()

@@ -16,7 +16,7 @@ from pansegai.inference.mri_ensemble_check import load_members
 from pansegai.inference.io import load_mri_image
 
 
-def classify_mri_upload(input_path, *, case_id, protocol_manifest, contract, strategy):
+def classify_mri_upload(input_path, *, case_id, protocol_manifest, contract, strategy, policy_path=None):
     import csv
     load_mri_image(input_path)
     if _sha256_file(protocol_manifest) != contract['frozen_manifest_sha256']:
@@ -24,6 +24,16 @@ def classify_mri_upload(input_path, *, case_id, protocol_manifest, contract, str
     with protocol_manifest.open(newline='') as stream:
         rows = list(csv.DictReader(stream))
     digest = _sha256_file(input_path)
+    # A separately packaged, hash-bound demonstration replay may use a previously
+    # evaluated locked case. This does not unlock general protected-data uploads.
+    if policy_path is not None:
+        policy = load_release_policy(policy_path, Path(contract['review_bundle_root']) if 'review_bundle_root' in contract else policy_path.parent / 'fold_0')
+        for demo in policy.get('client_demo_cases', []):
+            if digest == demo['input_sha256']:
+                return {'mode':'client_demo_replay', 'modality':'MRI_T2', 'dataset':demo['dataset'],
+                    'case_id':demo['case_id'], 'training_exposure':'HELD_OUT_BY_ALL_CONFIGURED_FOLDS',
+                    'input_sha256':digest, 'source_identity':'HASH_BOUND_DEMO_CASE',
+                    'scope':'Client demonstration replay; not model selection or a new independent evaluation.'}
     named = [r for r in rows if r.get('derived_case_id') == case_id]
     if any(r.get('dataset_role') != 'DEVELOPMENT' or r.get('technical_disposition') not in {'ELIGIBLE', 'ELIGIBLE_WITH_FLAG'} for r in named):
         raise ValueError('Known locked, excluded or non-development cases are not research-upload inputs.')
@@ -55,6 +65,22 @@ def load_release_policy(path, bundle_root):
         raise ValueError('MRI release checkpoint identities differ from verified members.')
     if policy.get('snapshot_sha256') != members[0][0]['snapshot_sha256']:
         raise ValueError('MRI release policy snapshot differs from verified models.')
+    for demo in policy.get('client_demo_cases', []):
+        if demo.get('scope') != 'CLIENT_DEMONSTRATION_REPLAY' or len(demo.get('training_evidence', [])) != 3:
+            raise ValueError('Client demo requires three original training-lineage records.')
+        seen = set()
+        for entry in demo['training_evidence']:
+            evidence = (path.parent / entry['path']).resolve()
+            if _sha256_file(evidence) != entry['sha256']:
+                raise ValueError('Client demo training evidence hash mismatch.')
+            trained = json.loads(evidence.read_text())
+            fold = trained['fold']; seen.add(fold)
+            if trained['checkpoint_sha256'] != hashes.get(str(fold)):
+                raise ValueError('Demo lineage does not identify these exact checkpoints.')
+            if demo['case_id'] in trained['split']['train'] or demo['case_id'] in trained['split']['val']:
+                raise ValueError('Client demo case was used in recorded training or validation.')
+        if seen != {0,1,2}:
+            raise ValueError('Demo lineage must cover all three folds exactly once.')
     return policy
 
 

@@ -518,6 +518,10 @@ function showServerResult(data) {
   }
 
   completedRun = data;
+  globalThis.PanSegAISurface?.setResult(data.surface_url ? {
+    url: API_BASE + data.surface_url,
+    downloadUrl: data.surface_download_url ? API_BASE + data.surface_download_url : null,
+  } : null);
   goToStep('review', true);
 
   showToast(saved ? 'Saved result restored.' : 'Fresh prediction, mask and evidence are ready.');
@@ -525,6 +529,7 @@ function showServerResult(data) {
 
 function clearResult() {
   completedRun = null;
+  globalThis.PanSegAISurface?.setResult(null);
   sliceStack = null;
   sliceRequest++;
   profile.replaceChildren();

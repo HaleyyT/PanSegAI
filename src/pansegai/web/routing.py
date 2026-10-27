@@ -17,7 +17,7 @@ def create_routed_app(config_path:Path,*,output_root:Path):
     root=Path(__file__).resolve().parent/'static'
     if not root.is_dir():root=Path(__file__).resolve().parents[3]/'prototype'
     app=FastAPI(title='PanSegAI CT and MRI research inference');children={};shared=Lock()
-    allowed={'model_bundle','protocol_manifest','mri_release_policy','device','disable_tta','preprocessing_workers','export_workers'}
+    allowed={'model_bundle','protocol_manifest','mri_release_policy','device','disable_tta','preprocessing_workers','export_workers','inference_strategy'}
     for modality,profile in config['routes'].items():
         if not isinstance(profile,dict) or set(profile)-allowed or not {'model_bundle','protocol_manifest'}<=set(profile):raise ValueError('Route requires a model bundle and protocol manifest; unknown settings are refused.')
         if modality=='CT' and profile.get('mri_release_policy'):raise ValueError('CT route cannot use an MRI policy.')
@@ -40,6 +40,10 @@ def create_routed_app(config_path:Path,*,output_root:Path):
     def javascript():return FileResponse(root/'live.js')
     @app.get('/live.css',include_in_schema=False)
     def stylesheet():return FileResponse(root/'live.css')
+    @app.get('/surface.js',include_in_schema=False)
+    def surface_javascript():return FileResponse(root/'surface.js',media_type='text/javascript')
+    @app.get('/surface.css',include_in_schema=False)
+    def surface_stylesheet():return FileResponse(root/'surface.css',media_type='text/css')
     @app.get('/healthz')
     def health():
         status={key:child.state.readiness() for key,child in children.items()}
