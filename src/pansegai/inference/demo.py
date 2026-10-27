@@ -266,6 +266,7 @@ def render_demo_views(
     label_names: dict[int, str],
     reference_path: Path | None = None,
     run_metadata_path: Path | None = None,
+    offline_navigation: bool = False,
 ) -> DemoViewArtifacts:
     """Create axial, coronal and sagittal overlays plus a no-server HTML page."""
     destination = output_dir.expanduser().resolve()
@@ -369,4 +370,18 @@ def render_demo_views(
         "<img src='overlay_coronal.png'><h2>Sagittal view</h2><img src='overlay_sagittal.png'>",
         encoding="utf-8",
     )
+    if offline_navigation:
+        from pansegai.visualization.offline_report import export_offline_report
+        combined = destination / 'offline-review.html'
+        try:
+            export_offline_report(image_path, prediction_path, combined,
+                                  reference_path=reference_path, metadata_path=run_metadata_path,
+                                  modality=str(metadata.get('modality', 'CT')), title=title)
+        except (OSError, ValueError, RuntimeError):
+            html_path.unlink(missing_ok=True)
+            raise
+        # Retain the previous static report and its five-slice montage/PNG files.
+        # The main index is the portable combined report; both views are available.
+        html_path.replace(destination / 'static-overlays.html')
+        combined.replace(html_path)
     return DemoViewArtifacts(destination, html_path, manifest_path, paths["axial"], paths["coronal"], paths["sagittal"])

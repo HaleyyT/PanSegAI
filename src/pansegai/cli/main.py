@@ -36,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     infer.add_argument("--input", type=Path, required=True, help="Input 3D CT or verified MRI T2 review image (.nii or .nii.gz).",)
     destination=infer.add_mutually_exclusive_group(required=True)
     destination.add_argument("--output", type=Path, help="Output label map (.nii or .nii.gz), with run JSON saved alongside it.")
-    destination.add_argument("--out", dest="output_dir", type=Path, help="Create an output directory containing a named pancreas mask, metadata and optional comparison report.")
+    destination.add_argument("--out", dest="output_dir", type=Path, help="Create a mask, metadata and a single-file offline slice/3D review report.")
     infer.add_argument("--backend", choices=["totalsegmentator", "nnunetv2"], help="Legacy backend option; defaults to TotalSegmentator when --model is omitted.",)
     infer.add_argument("--model", choices=["pansegai", "nnunet", "totalsegmentator"], help="Registered model; pending models are refused, with no fallback.")
     infer.add_argument("--modality", choices=["auto", "CT", "MRI_T2"], help="Configured routes use image-bound metadata; an explicit declaration overrides uncertainty. Unconfigured legacy commands default to CT.")
@@ -62,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     infer.add_argument("--demo-case-id", "--review-case-id", help="Required verified development case ID, e.g. pancreas_004 for CT or MCF_0122 for MRI review.")
     infer.add_argument("--protocol-manifest", type=Path, help="Required for nnU-Net demo: matching frozen target protocol manifest.csv.")
     infer.add_argument("--reference", type=Path, help="Optional raw reference label; enables mapped reference overlays and per-class Dice.")
-    infer.add_argument("--overlay-dir", type=Path, help="Optional new directory for a static multi-slice HTML report.")
+    infer.add_argument("--overlay-dir", type=Path, help="New directory for an offline slice-navigation and 3D HTML report; automatic with --out.")
     infer.add_argument("--preprocessing-workers", type=int, default=1, help="nnU-Net preprocessing workers; one is safest for a local one-case demo.")
     infer.add_argument("--export-workers", type=int, default=1, help="nnU-Net export workers; one is safest for a local one-case demo.")
     infer.add_argument("--enable-tta", action="store_true", help="MRI research release only: enable full mirrored predictions; slower, runtime not profiled for ensemble.")
@@ -109,6 +109,14 @@ def build_parser() -> argparse.ArgumentParser:
     surface.add_argument('--mask',type=Path,required=True)
     surface.add_argument('--out',type=Path,required=True)
     surface.add_argument('--title',default='PanSegAI predicted surface')
+    report = commands.add_parser('report', help='Combine a saved scan and mask into one offline HTML slice/3D report; no inference.')
+    report.add_argument('--image', type=Path, required=True)
+    report.add_argument('--mask', type=Path, required=True)
+    report.add_argument('--reference', type=Path)
+    report.add_argument('--metadata', type=Path, help='Matching run JSON; verifies scan/mask identities and supplies modality.')
+    report.add_argument('--modality', choices=['CT', 'MRI_T2'], help='Required when matching run metadata is not supplied.')
+    report.add_argument('--output', type=Path, required=True, help='New standalone .html file.')
+    report.add_argument('--title', default='PanSegAI scan review')
     score = commands.add_parser('evaluate-case',help='Score a saved native-grid mask without new inference.')
     score.add_argument('--prediction',type=Path,required=True)
     score.add_argument('--reference',type=Path,required=True)
@@ -163,8 +171,10 @@ def _run_infer(arguments: argparse.Namespace) -> int:
             stem=name[:-7] if name.lower().endswith('.nii.gz') else name[:-4]
             folder.mkdir(parents=True,exist_ok=True)
             arguments.output=folder/(stem+'_pancreas.nii.gz')
-            if arguments.reference is not None and arguments.overlay_dir is None:
+            if arguments.overlay_dir is None:
                 arguments.overlay_dir=folder/(stem+'_report')
+        if arguments.overlay_dir is not None and arguments.overlay_dir.expanduser().exists():
+            raise ValueError('Review report directory already exists; choose a new directory.')
         from pansegai.inference.frozen import is_frozen_bundle, run_frozen_cli
         if is_frozen_bundle(arguments.model_bundle):
             return run_frozen_cli(arguments)
@@ -279,7 +289,7 @@ def _run_infer(arguments: argparse.Namespace) -> int:
                 mapped_reference = None
                 if arguments.reference is not None:
                     mapped_reference = map_reference_labels(reference_path=arguments.reference, image_path=arguments.input, target_mapping=dict(contract["target_mapping"]) if contract else {"0": 0, "1": 1, "2": 1}, output_path=Path(temporary) / "reference.nii.gz")
-                report = render_demo_views(image_path=arguments.input, prediction_path=artifacts.mask_path, reference_path=mapped_reference, output_dir=arguments.overlay_dir, title=f"PanSegAI | {arguments.backend} | {arguments.demo_case_id or arguments.input.stem}", target_name=str(contract.get("target_mapping_version")) if contract else "TotalSegmentator pancreas", label_names=label_names, run_metadata_path=artifacts.metadata_path)
+                report = render_demo_views(image_path=arguments.input, prediction_path=artifacts.mask_path, reference_path=mapped_reference, output_dir=arguments.overlay_dir, title=f"PanSegAI | {arguments.backend} | {arguments.demo_case_id or arguments.input.stem}", target_name=str(contract.get("target_mapping_version")) if contract else "TotalSegmentator pancreas", label_names=label_names, run_metadata_path=artifacts.metadata_path, offline_navigation=True)
                 if mapped_reference is not None:
                     metrics = {**live_binary_metrics(artifacts.mask_path,mapped_reference), **per_class_dice(artifacts.mask_path, mapped_reference, backend_result_labels(backend))}
                     (report.output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
@@ -327,7 +337,7 @@ def _run_infer(arguments: argparse.Namespace) -> int:
     print(f"Mask: {artifacts.mask_path}")
     print(f"Metadata: {artifacts.metadata_path}")
     if arguments.overlay_dir is not None:
-        print(f"Multi-slice viewer: {arguments.overlay_dir.expanduser().resolve() / 'index.html'}")
+        print(f"Offline slice and 3D report: {arguments.overlay_dir.expanduser().resolve() / 'index.html'}")
         metric_path = arguments.overlay_dir.expanduser().resolve() / "metrics.json"
         if metric_path.is_file():
             print(f"Metrics: {metric_path}")
@@ -472,12 +482,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
     parser = build_parser()
     tokens=list(sys.argv[1:] if argv is None else argv)
-    known={'infer','models','serve','verify-run','visualize-3d','render3d','evaluate-case','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
+    known={'infer','models','serve','verify-run','visualize-3d','render3d','report','evaluate-case','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
     if tokens and not tokens[0].startswith('-') and tokens[0] not in known:
         if tokens[0].lower().endswith(('.nii','.nii.gz')) or Path(tokens[0]).exists():
             tokens=['infer','--input',tokens[0],*tokens[1:]]
     arguments = parser.parse_args(tokens)
     arguments._provided_options = {token.split('=', 1)[0] for token in tokens if token.startswith('--')}
+    if arguments.command == 'report':
+        try:
+            from pansegai.visualization.offline_report import export_offline_report
+            result = export_offline_report(arguments.image, arguments.mask, arguments.output,
+                reference_path=arguments.reference, metadata_path=arguments.metadata,
+                modality=arguments.modality, title=arguments.title)
+            print(f'Offline slice and 3D report: {result}')
+            print('Open this HTML file in a browser; no server or network is required.')
+            return 0
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f'Could not create offline report: {exc}', file=sys.stderr)
+            return 2
     if arguments.command in {'render3d','evaluate-case'}:
         try:
             if arguments.command=='render3d':

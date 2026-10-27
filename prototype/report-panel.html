@@ -1,0 +1,21 @@
+<section class="offline-slices" data-offline-slices aria-labelledby="slices-title">
+  <h2 id="slices-title">Scan and mask</h2>
+  <p data-slice-window></p>
+  <div class="offline-stage" data-slice-stage tabindex="0" aria-label="Scan slices. Use left and right arrow keys to navigate.">
+    <div class="offline-image-frame" data-slice-frame></div>
+    <span class="offline-orientation">R · screen left / L · screen right</span>
+  </div>
+  <div class="offline-navigation">
+    <button type="button" data-slice-previous aria-label="Previous slice">← Previous</button>
+    <span data-slice-position></span>
+    <button type="button" data-slice-next aria-label="Next slice">Next →</button>
+  </div>
+  <label class="offline-range">Axial slice <input type="range" data-slice-slider min="1" step="1" aria-label="Select axial slice"></label>
+  <div class="offline-layers">
+    <label><input type="checkbox" data-slice-prediction checked> <span class="prediction-key">Prediction</span></label>
+    <label><input type="checkbox" data-slice-reference checked> <span class="reference-key">Reference</span></label>
+    <label>Overlay opacity <input type="range" data-slice-opacity min="0" max="100" value="42" aria-label="Overlay opacity"></label>
+  </div>
+  <p class="offline-status" data-slice-status role="status" aria-live="polite">Loading embedded slices…</p>
+  <p class="offline-note">All axial slices are embedded. Displayed layers share the same grid. Left/right arrows navigate when the scan view is focused.</p>
+</section>

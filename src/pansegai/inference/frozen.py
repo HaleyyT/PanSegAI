@@ -189,7 +189,7 @@ def run_frozen_cli(arguments):
                 render_demo_views(image_path=arguments.input, prediction_path=artifacts.mask_path,
                     reference_path=mapped, output_dir=overlay, title='PanSegAI selected checkpoint',
                     target_name=contract['target_mapping_version'], label_names={1:'whole pancreas'},
-                    run_metadata_path=artifacts.metadata_path)
+                    run_metadata_path=artifacts.metadata_path, offline_navigation=True)
                 metrics = live_binary_metrics(artifacts.mask_path,mapped)
                 (overlay/'metrics.json').write_text(json.dumps(metrics,indent=2)+'\n')
                 metadata.update(comparison_status='EVALUATED', comparison_metrics=metrics)
@@ -198,9 +198,11 @@ def run_frozen_cli(arguments):
             render_demo_views(image_path=arguments.input, prediction_path=artifacts.mask_path,
                 reference_path=None, output_dir=overlay, title='PanSegAI selected checkpoint',
                 target_name=contract['target_mapping_version'], label_names={1:'whole pancreas'},
-                run_metadata_path=artifacts.metadata_path)
+                run_metadata_path=artifacts.metadata_path, offline_navigation=True)
     print(f"Frozen {arguments.modality} fold {contract['fold']} on {device}: {artifacts.mask_path}")
     print(f'Checkpoint identities and native geometry: {artifacts.metadata_path}')
+    if overlay is not None:
+        print(f'Offline slice and 3D report: {overlay.resolve() / "index.html"}')
     print(f"Runtime through mask/metadata: {metadata['runtime_seconds']['total_until_metadata']:.3f} seconds")
     print(f"Predicted pancreas volume: {metadata['prediction_measurements']['prediction_volume_ml']:.2f} mL")
     if arguments.reference is None:

@@ -20,6 +20,11 @@ def test_positional_directory_command_exports_real_mask_and_no_reference_measure
     assert main([str(scan),'--out',str(folder),'--device','cpu'])==0
     p=folder/'example_pancreas.nii.gz';metadata=json.loads((folder/'example_pancreas.json').read_text())
     assert p.is_file();assert metadata['comparison_status']=='NOT_EVALUATED_NO_REFERENCE'
+    page=(folder/'example_report/index.html').read_text(encoding='utf-8')
+    assert 'id="slice-data"' in page and 'id="surface-data"' in page
+    for name in ['overlay_axial.png','overlay_coronal.png','overlay_sagittal.png','static-overlays.html']:
+        assert (folder/'example_report'/name).is_file()
+    assert 'Five axial views' in (folder/'example_report/static-overlays.html').read_text()
     assert metadata['prediction_measurements']['prediction_volume_ml']>0
     assert 'Not evaluated' in capsys.readouterr().out
     assert main([str(scan),'--out',str(folder),'--device','cpu'])==2

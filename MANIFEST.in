@@ -1,5 +1,6 @@
 include prototype/live.html prototype/live.css prototype/live.js
 include prototype/surface.js prototype/surface.css prototype/surface-panel.html
+include prototype/report.js prototype/report.css prototype/report-panel.html
 recursive-include prototype/assets *.png
 include docs/deployment/client_cli.md
 include docs/deployment/3d_mask_viewer.md
