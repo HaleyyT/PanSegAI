@@ -80,3 +80,13 @@ context.catalog.default_strategy='ensemble';
 vm.runInContext('configureModels(catalog)',context);
 assert.equal(node('#inferenceStrategy').value,'ensemble');
 console.log('PASS: configured MRI ensemble recipe is also the web default');
+
+context.catalog={default_model:'nnunet',default_strategy:'single',modality:'MRI_T2',models:[{id:'nnunet',name:'nnU-Net',available:true,research_release:true,frozen_recipe:true,strategies:['single'],binding:{fold:1,planned_training_epochs:100}}]};
+node('#tta').value='false';node('#inferenceStrategy').value='ensemble';
+vm.runInContext('configureModels(catalog)',context);
+assert.equal(node('#tta').value,'true');assert.equal(node('#tta').disabled,true);
+assert.equal(node('#inferenceStrategy').value,'single');assert.equal(node('#inferenceStrategy').disabled,true);
+assert.equal(node('#uploadMode').value,'general');
+assert(node('#modelBinding').textContent.includes('fold 1'));
+assert(node('#ttaHelp').textContent.includes('frozen model recipe'));
+console.log('PASS: frozen single-checkpoint controls cannot change TTA or ensemble recipe');

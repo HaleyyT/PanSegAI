@@ -134,3 +134,19 @@ def test_template_in_live_page_and_safe_title(tmp_path):
     content = surface.standalone_html(mesh, title='</script><img src=x onerror=alert(1)>')
     assert '&lt;/script&gt;&lt;img' in content
     assert '<img src=x' not in content
+
+
+def test_render3d_keeps_raw_affine_geometry_and_shared_smoothing_control(tmp_path):
+    data=np.zeros((4,5,6),dtype=np.uint8);data[1,2,3]=2
+    affine=np.array([[-2,.2,0,30],[0,3,0,-10],[0,0,4,60],[0,0,0,1.]])
+    path=save_mask(tmp_path,data,affine);before=path.read_bytes();folder=tmp_path/'rendered'
+    assert main(['render3d','--mask',str(path),'--out',str(folder),'--title','Pancreas → 3D'])==0
+    mesh=json.loads((folder/'surface.json').read_text())
+    expected=nib.affines.apply_affine(nib.load(path).affine,np.array([[1,2,3.]+sign*np.eye(3)[axis]/2 for axis in range(3) for sign in [-1,1]]))
+    points=np.asarray(mesh['vertices'])
+    for point in expected:assert np.min(np.linalg.norm(points-point,axis=1))<1e-5
+    assert path.read_bytes()==before and mesh['provenance']['foreground_voxels']==1
+    page=(folder/'index.html').read_text(encoding='utf-8')
+    assert 'Pancreas → 3D' in page and 'data-surface-smooth' in page
+    assert (folder/'surface.png').is_file() and (folder/'surface.obj').is_file()
+    assert main(['render3d','--mask',str(path),'--out',str(folder)])==2

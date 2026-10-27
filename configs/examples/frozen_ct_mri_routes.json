@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "default_modality": "MRI_T2",
+  "routes": {
+    "CT": {
+      "model_bundle": "./private-handover/ct200",
+      "protocol_manifest": "./private-handover/ct200/protocol_manifest.csv",
+      "device": "cpu",
+      "disable_tta": false,
+      "inference_strategy": "single",
+      "preprocessing_workers": 1,
+      "export_workers": 1
+    },
+    "MRI_T2": {
+      "model_bundle": "./private-handover/mri100",
+      "protocol_manifest": "./private-handover/mri100/protocol_manifest.csv",
+      "device": "cpu",
+      "disable_tta": false,
+      "inference_strategy": "single",
+      "preprocessing_workers": 1,
+      "export_workers": 1
+    }
+  }
+}

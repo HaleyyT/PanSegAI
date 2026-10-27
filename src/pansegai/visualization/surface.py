@@ -58,7 +58,7 @@ def _digest(path: Path) -> str:
     return digest.hexdigest()
 
 
-def build_surface(mask_path: Path, *, expected_sha256: str | None = None) -> dict:
+def build_surface(mask_path: Path, *, expected_sha256: str | None = None, foreground_labels: tuple[int, ...] = (1,)) -> dict:
     """Return a bounded, indexed surface without modifying the source NIfTI.
 
     Padding closes surfaces touching the image boundary, including a full mask.
@@ -84,11 +84,11 @@ def build_surface(mask_path: Path, *, expected_sha256: str | None = None) -> dic
     if not np.isfinite(affine).all() or np.linalg.matrix_rank(linear) != 3:
         raise ValueError('Mask affine must be finite and invertible.')
     data = np.asanyarray(image.dataobj)
-    if data.dtype.kind not in 'biuf' or not np.isfinite(data).all() or not np.isin(data, [0, 1]).all():
+    if data.dtype.kind not in 'biuf' or not np.isfinite(data).all() or not np.isin(data, [0, *foreground_labels]).all():
         raise ValueError('3D viewing requires a finite binary mask with labels 0 and 1.')
     if _digest(mask_path) != digest:
         raise ValueError('Saved mask changed while it was being read; retry the 3D view.')
-    foreground = data == 1
+    foreground = np.isin(data, foreground_labels)
     count = int(np.count_nonzero(foreground))
     # Preserve the declared physical unit. An unspecified unit is never called mm.
     unit = image.header.get_xyzt_units()[0]
@@ -176,3 +176,58 @@ def export_surface_html(mask_path: Path, output: Path) -> Path:
     with output.expanduser().open('x', encoding='utf-8') as stream:
         stream.write(standalone_html(surface))
     return output
+
+
+def render_surface(mask_path: Path, output_dir: Path, *, title='PanSegAI predicted surface'):
+    """Export Ansh's raw OBJ/JSON/PNG artifacts with the shared offline viewer.
+
+    All outputs use the same bounded affine-correct mesh as the interactive panel.
+    The optional viewer smoothing never changes the exported mesh or source mask.
+    """
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    mask_path = Path(mask_path).expanduser().resolve()
+    output_dir = Path(output_dir).expanduser().resolve()
+    if output_dir.exists():
+        raise ValueError('3D output directory already exists; choose a new directory.')
+    # Preserve render3d's label-1/2 union semantics without changing the input.
+    surface = build_surface(mask_path, foreground_labels=(1, 2))
+    vertices = np.asarray(surface['positions'], dtype=float).reshape(-1, 3)
+    faces = np.asarray(surface['indices'], dtype=int).reshape(-1, 3)
+    unit_label = 'mm' if surface['spatial_unit'] == 'mm' else 'world units (header unspecified)'
+    foreground = np.array([surface['foreground_voxels']])
+    output_dir.mkdir(parents=True)
+    with mask_path.open('rb') as stream:
+        source_sha = hashlib.file_digest(stream, 'sha256').hexdigest()
+    manifest = {'schema_version':1,'source_mask_sha256':source_sha,'source_mask':mask_path.name,
+                'coordinate_system':'NIfTI affine world RAS','units':unit_label,
+                'method':'Full-resolution marching cubes at 0.5; exported geometry has no smoothing, cleanup or decimation',
+                'source_mask_modified':False,'foreground_voxels':int(foreground.sum()),
+                'vertex_count':len(vertices),'triangle_count':len(faces),'empty_prediction':not foreground.any()}
+    mesh = {'vertices':vertices.round(6).tolist(),'faces':faces.tolist(),'provenance':manifest}
+    (output_dir/'surface.json').write_text(json.dumps(mesh,separators=(',',':'))+'\n')
+    with (output_dir/'surface.obj').open('w') as stream:
+        stream.write('# PanSegAI predicted foreground; RAS '+unit_label+'\n')
+        for vertex in vertices:stream.write('v '+' '.join(f'{x:.6f}' for x in vertex)+'\n')
+        for face in faces:stream.write('f '+' '.join(str(int(x)+1) for x in face)+'\n')
+    figure=plt.figure(figsize=(8,7),facecolor='#101720');axis=figure.add_subplot(projection='3d')
+    axis.set_facecolor('#101720');axis.tick_params(colors='#cad5e1');axis.grid(False)
+    if len(faces):
+        triangles=vertices[faces];normal=np.cross(triangles[:,1]-triangles[:,0],triangles[:,2]-triangles[:,0])
+        normal/=np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1e-12)
+        light=.35+.65*np.abs(normal@np.array([.3,.4,.866]))
+        colours=np.column_stack([light*.54,light*.45,light*.98,np.ones(len(faces))])
+        axis.add_collection3d(Poly3DCollection(triangles,facecolors=colours,edgecolors='none'))
+        lo=vertices.min(0);hi=vertices.max(0);centre=(lo+hi)/2;radius=max((hi-lo).max()/2,1)
+        axis.set_xlim(centre[0]-radius,centre[0]+radius);axis.set_ylim(centre[1]-radius,centre[1]+radius);axis.set_zlim(centre[2]-radius,centre[2]+radius)
+        axis.set_box_aspect((1,1,1));axis.view_init(elev=25,azim=-60)
+    else:axis.text2D(.2,.5,'Empty prediction: no surface to display',transform=axis.transAxes,color='white')
+    for setter,label in [(axis.set_xlabel,'R / L'),(axis.set_ylabel,'A / P'),(axis.set_zlabel,'S / I')]:setter(label+' ('+unit_label+')',color='#cad5e1')
+    axis.set_title(title,color='white',pad=20);figure.tight_layout();figure.savefig(output_dir/'surface.png',dpi=160,facecolor=figure.get_facecolor());plt.close(figure)
+    page=standalone_html(surface, title=title)
+    (output_dir/'index.html').write_text(page, encoding='utf-8')
+    (output_dir/'surface_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    return manifest

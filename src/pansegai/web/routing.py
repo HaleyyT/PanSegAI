@@ -28,7 +28,7 @@ def create_routed_app(config_path:Path,*,output_root:Path):
             if key in profile and (isinstance(profile[key],bool) or not isinstance(profile[key],int) or profile[key]<1):raise ValueError('Worker counts must be positive integers.')
         if 'disable_tta' in profile and not isinstance(profile['disable_tta'],bool):raise ValueError('disable_tta must be true or false.')
         child=create_fold2_app(model_root=path('model_bundle'),protocol_manifest=path('protocol_manifest'),output_root=output_root/modality,
-            device=profile.get('device','cpu'),disable_tta=profile.get('disable_tta',modality=='MRI_T2' and bool(profile.get('mri_release_policy'))),
+            device=profile.get('device','cpu'),disable_tta=profile.get('disable_tta',False if (path('model_bundle')/'frozen_model.json').is_file() else modality=='MRI_T2' and bool(profile.get('mri_release_policy'))),
             mri_review=modality=='MRI_T2',mri_release_policy=path('mri_release_policy') if profile.get('mri_release_policy') else None,
             preprocessing_workers=profile.get('preprocessing_workers',1),export_workers=profile.get('export_workers',1),shared_inference_lock=shared,
             default_inference_strategy=profile.get('inference_strategy','single'))
