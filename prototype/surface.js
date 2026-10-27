@@ -50,7 +50,7 @@
       this.controls = this.find('[data-surface-controls]');
       this.find('[data-surface-smooth]').addEventListener('change', () => {
         if (!this.mesh) return;
-        this.dispose(); this.setupGraphics(this.mesh); this.scheduleDraw();
+        this.dispose(); this.setupGraphics(this.mesh); this.updateSurfaceStatus(); this.scheduleDraw();
       });
       this.download = this.find('[data-surface-download]');
       this.request = 0;
@@ -142,7 +142,8 @@
         this.find('[data-surface-help]').hidden = false;
         const unit = mesh.spatial_unit === 'mm' ? 'mm' : 'unspecified physical units';
         const span = mesh.bounds ? mesh.bounds[1].map((v,i) => (v-mesh.bounds[0][i]).toFixed(1)).join(' × ') : '';
-        this.status.textContent = `${(mesh.indices.length/3).toLocaleString()} triangles · complete prediction · extent ${span} ${unit}.`;
+        this.surfaceDescription = `${(mesh.indices.length/3).toLocaleString()} triangles · complete prediction · extent ${span} ${unit}.`;
+        this.updateSurfaceStatus();
         this.scheduleDraw();
       } catch (error) {
         if (token !== this.request || error.name === 'AbortError') return;
@@ -150,6 +151,10 @@
         this.status.textContent = `${error.message} Slices and mask download remain available.`;
         this.loadButton.disabled = false; this.loadButton.hidden = false; this.loadButton.textContent = 'Retry 3D view';
       }
+    }
+    updateSurfaceStatus() {
+      const control = this.find('[data-surface-smooth]');
+      this.status.textContent = `${this.surfaceDescription} ${control.checked && !control.disabled ? 'Smoothed display.' : 'Original surface.'}`;
     }
     setupGraphics(mesh) {
       const gl = this.canvas.getContext('webgl', {antialias:true, alpha:false});
@@ -173,7 +178,10 @@
         shaders.forEach(shader => { gl.detachShader(program, shader); gl.deleteShader(shader); });
       }
       gl.useProgram(program);
-      const smooth = this.find('[data-surface-smooth]').checked && mesh.smooth_positions?.length === mesh.positions.length;
+      const control = this.find('[data-surface-smooth]');
+      control.disabled = mesh.smooth_positions?.length !== mesh.positions.length || mesh.smooth_normals?.length !== mesh.normals.length;
+      control.title = control.disabled ? 'Smoothing is unavailable for this saved surface. Reload the updated viewer.' : '';
+      const smooth = control.checked && !control.disabled;
       let positions = normalizePositions(smooth ? mesh.smooth_positions : mesh.positions);
       let normals = new Float32Array(smooth ? mesh.smooth_normals : mesh.normals);
       const useIndices = Boolean(gl.getExtension('OES_element_index_uint'));
