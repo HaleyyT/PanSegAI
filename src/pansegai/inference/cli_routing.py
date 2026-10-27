@@ -100,8 +100,6 @@ def configure_inference(arguments) -> None:
     if modality not in routes:
         raise ValueError(f'No configured {modality} route; no fallback is permitted.')
     profile = routes[modality]
-    if modality == 'MRI_T2' and not profile.get('mri_release_policy'):
-        raise ValueError('Configured MRI CLI inference requires a verified MRI research release policy.')
     for field in ('model_bundle', 'protocol_manifest', 'mri_release_policy'):
         value = profile.get(field)
         if value is None:
@@ -114,7 +112,13 @@ def configure_inference(arguments) -> None:
         if current is not None and current.expanduser().resolve() != path:
             raise ValueError(f'Explicit {field} conflicts with the configured route.')
         setattr(arguments, field, path)
-    tta_off = profile.get('disable_tta', modality == 'MRI_T2')
+    from pansegai.inference.frozen import is_frozen_bundle
+    frozen = is_frozen_bundle(arguments.model_bundle)
+    if modality == 'MRI_T2' and not profile.get('mri_release_policy') and not frozen:
+        raise ValueError('Configured MRI CLI inference requires a verified MRI research release policy or frozen bundle.')
+    tta_off = profile.get('disable_tta', False if frozen else modality == 'MRI_T2')
+    if frozen and tta_off:
+        raise ValueError('The frozen recipe requires TTA enabled.')
     if (arguments.disable_tta and not tta_off) or (arguments.enable_tta and tta_off):
         raise ValueError('Explicit TTA option conflicts with the configured route.')
     arguments.disable_tta = tta_off

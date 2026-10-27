@@ -329,6 +329,8 @@ def render_demo_views(
     metadata: dict[str, object] = {}
     if run_metadata_path is not None and run_metadata_path.is_file():
         metadata = json.loads(run_metadata_path.read_text(encoding="utf-8"))
+    from pansegai.visualization.surface import render_surface
+    surface = render_surface(prediction_path, destination / 'surface3d', title=title)
     manifest = {
         "schema_version": 1,
         "title": title,
@@ -338,6 +340,7 @@ def render_demo_views(
         "selected_slices": selected,
         "images": {name: path.name for name, path in paths.items()},
         "run_metadata": metadata,
+        "surface3d": surface,
         "render_style": {
             "prediction": "solid purple contour",
             "reference": "dashed turquoise contour",
@@ -355,6 +358,7 @@ def render_demo_views(
         f"<h1>{escaped_title}</h1><p>{html.escape(target_name)}</p>"
         "<small>Solid purple contour: prediction. Dashed turquoise contour: reference, if provided. "
         "Research demonstration only; not clinical evidence.</small>"
+        "<p><a style='color:#b8a8ff' href='surface3d/index.html'>Open interactive 3D surface</a></p>"
         "<h2>Five axial views</h2><img src='overlay_axial.png'><h2>Coronal view</h2>"
         "<img src='overlay_coronal.png'><h2>Sagittal view</h2><img src='overlay_sagittal.png'>",
         encoding="utf-8",
