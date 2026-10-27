@@ -76,3 +76,7 @@ assert.equal(node('#uploadMode').value,'general');
 assert(node('#uploadModelScope').textContent.includes('RESEARCH INFERENCE'));
 assert.equal(node('#inferenceStrategy').disabled,false);
 console.log('PASS: explicitly configured MRI research mode exposes the ensemble and general-upload flow');
+context.catalog.default_strategy='ensemble';
+vm.runInContext('configureModels(catalog)',context);
+assert.equal(node('#inferenceStrategy').value,'ensemble');
+console.log('PASS: configured MRI ensemble recipe is also the web default');

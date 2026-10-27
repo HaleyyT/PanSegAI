@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -49,6 +50,8 @@ def classify_mri_upload(input_path, *, case_id, protocol_manifest, contract, str
 
 def load_release_policy(path, bundle_root):
     policy = json.loads(path.read_text())
+    if not isinstance(policy, dict) or not isinstance(policy.get('client_demo_cases', []), list):
+        raise ValueError('MRI release policy must be an object with a list of optional demo cases.')
     if (policy.get('scope') != 'MRI_T2_RESEARCH_DEPLOYMENT'
             or policy.get('authority') != 'USER_DELEGATED_20261013'
             or policy.get('general_uploads') is not True
@@ -66,16 +69,28 @@ def load_release_policy(path, bundle_root):
     if policy.get('snapshot_sha256') != members[0][0]['snapshot_sha256']:
         raise ValueError('MRI release policy snapshot differs from verified models.')
     for demo in policy.get('client_demo_cases', []):
-        if demo.get('scope') != 'CLIENT_DEMONSTRATION_REPLAY' or len(demo.get('training_evidence', [])) != 3:
+        if not isinstance(demo,dict) or demo.get('scope') != 'CLIENT_DEMONSTRATION_REPLAY' or not isinstance(demo.get('training_evidence'),list) or len(demo['training_evidence']) != 3:
             raise ValueError('Client demo requires three original training-lineage records.')
+        if not isinstance(demo.get('case_id'),str) or not demo['case_id']:
+            raise ValueError('Client demo requires its recorded case ID.')
+        if any(not isinstance(demo.get(key),str) or not re.fullmatch('[a-f0-9]{64}',demo[key]) for key in ['input_sha256','reference_sha256']) or not isinstance(demo.get('dataset'),str):
+            raise ValueError('Client demo requires exact source hashes and a dataset label.')
         seen = set()
         for entry in demo['training_evidence']:
+            if not isinstance(entry,dict) or not isinstance(entry.get('path'),str) or not isinstance(entry.get('sha256'),str) or not re.fullmatch('[a-f0-9]{64}',entry['sha256']):
+                raise ValueError('Demo training evidence requires a path and SHA-256.')
             evidence = (path.parent / entry['path']).resolve()
+            if not evidence.is_relative_to(path.parent.resolve()):
+                raise ValueError('Demo training evidence must stay inside the handover.')
             if _sha256_file(evidence) != entry['sha256']:
                 raise ValueError('Client demo training evidence hash mismatch.')
             trained = json.loads(evidence.read_text())
+            if not isinstance(trained,dict) or not isinstance(trained.get('split'),dict) or any(not isinstance(trained['split'].get(key),list) for key in ['train','val']):
+                raise ValueError('Original training record requires explicit train/validation membership.')
+            if type(trained.get('fold')) is not int or trained['fold'] not in {0,1,2}:
+                raise ValueError('Invalid training fold in demo evidence.')
             fold = trained['fold']; seen.add(fold)
-            if trained['checkpoint_sha256'] != hashes.get(str(fold)):
+            if trained.get('checkpoint_sha256') != hashes.get(str(fold)):
                 raise ValueError('Demo lineage does not identify these exact checkpoints.')
             if demo['case_id'] in trained['split']['train'] or demo['case_id'] in trained['split']['val']:
                 raise ValueError('Client demo case was used in recorded training or validation.')

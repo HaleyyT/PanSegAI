@@ -13,4 +13,5 @@
 .surface-controls button{min-width:38px;min-height:38px}
 .surface-help,.surface-note{font-size:.8rem;color:var(--muted);line-height:1.6;margin:12px 0}
 .surface-shell a{display:inline-block;margin-top:4px;color:var(--accent)}
+#runCheckpoint{overflow-wrap:anywhere;white-space:pre-line;font-family:monospace;font-size:.8rem}
 @media(max-width:600px){.surface-shell{padding:14px}.surface-heading{align-items:flex-start}.surface-stage{height:300px}}

@@ -95,9 +95,12 @@ def create_fold2_app(
     mri_review: bool = False,
     mri_release_policy: Path | None = None,
     shared_inference_lock: object | None = None,
+    default_inference_strategy: str = 'single',
 ) -> FastAPI:
     """Create a one-model browser app; model selection is explicit at launch."""
     mri_release = mri_review and mri_release_policy is not None
+    if default_inference_strategy not in {'single','ensemble'} or (default_inference_strategy=='ensemble' and not mri_release):
+        raise ValueError('Configured ensemble default requires the MRI research release.')
     if mri_release_policy is not None and not mri_review:
         raise ValueError('MRI release policy cannot configure a CT server.')
     outputs = output_root.expanduser().resolve()
@@ -188,7 +191,7 @@ def create_fold2_app(
                         record['reason'] = 'MRI T2 research inference. Training exposure of a general upload is unverified.'
                         if record['id']=='nnunet': record['strategies']=['single','ensemble']
         return {"schema_version": 1, "modality": modality, "models": catalog,
-                "devices": device_options(), "default_model": "nnunet"}
+                "devices": device_options(), "default_model": "nnunet", "default_strategy": default_inference_strategy}
 
     @app.get("/api/results")
     def saved_results() -> list[dict[str, str]]:

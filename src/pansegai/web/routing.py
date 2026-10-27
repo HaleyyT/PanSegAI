@@ -30,7 +30,8 @@ def create_routed_app(config_path:Path,*,output_root:Path):
         child=create_fold2_app(model_root=path('model_bundle'),protocol_manifest=path('protocol_manifest'),output_root=output_root/modality,
             device=profile.get('device','cpu'),disable_tta=profile.get('disable_tta',modality=='MRI_T2' and bool(profile.get('mri_release_policy'))),
             mri_review=modality=='MRI_T2',mri_release_policy=path('mri_release_policy') if profile.get('mri_release_policy') else None,
-            preprocessing_workers=profile.get('preprocessing_workers',1),export_workers=profile.get('export_workers',1),shared_inference_lock=shared)
+            preprocessing_workers=profile.get('preprocessing_workers',1),export_workers=profile.get('export_workers',1),shared_inference_lock=shared,
+            default_inference_strategy=profile.get('inference_strategy','single'))
         children[modality]=child;app.mount(PREFIXES[modality],child)
     app.mount('/assets',StaticFiles(directory=root/'assets'),name='assets')
     @app.get('/',include_in_schema=False)

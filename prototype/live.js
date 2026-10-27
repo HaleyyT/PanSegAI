@@ -313,6 +313,7 @@ function updateModelSelection() {
 }
 
 function configureModels(data) {
+  if (['single', 'ensemble'].includes(data.default_strategy) && $('#inferenceStrategy')) $('#inferenceStrategy').value = data.default_strategy;
   modelCatalog = data.models || [];
   const select = $('#model');
   const previous = select.value;
@@ -456,13 +457,14 @@ function showServerResult(data) {
   const saved = data.result_kind !== "fresh";
   const backend = data.provenance?.backend || {};
   const context = data.upload_context || data.provenance?.upload_context || {};
-  const exposure = {HELD_OUT_BY_CONFIGURED_FOLD: `Held out by fold ${context.fold ?? backend.fold ?? 'not recorded'}`, HELD_OUT_BY_FOLD_2: 'Held out by fold 2', SEEN_BY_FOLD_2: 'Seen in fold-2 training', HELD_OUT_BY_FOLD_0: 'Held out by fold 0', TWO_MEMBERS_TRAINED_ON_CASE: 'Two ensemble members trained on this case · not held-out evaluation', UNVERIFIED_TRAINING_EXPOSURE: 'Unknown — unseen status not verified', UNKNOWN_PRETRAINING_EXPOSURE: 'Unknown pretraining overlap', UNKNOWN: 'Unknown — unseen status not verified'}[context.training_exposure] || 'Not recorded';
+  const exposure = {HELD_OUT_BY_ALL_CONFIGURED_FOLDS: 'Not used in any recorded training/validation fold', HELD_OUT_BY_CONFIGURED_FOLD: `Held out by fold ${context.fold ?? backend.fold ?? 'not recorded'}`, HELD_OUT_BY_FOLD_2: 'Held out by fold 2', SEEN_BY_FOLD_2: 'Seen in fold-2 training', HELD_OUT_BY_FOLD_0: 'Held out by fold 0', TWO_MEMBERS_TRAINED_ON_CASE: 'Two ensemble members trained on this case · not held-out evaluation', UNVERIFIED_TRAINING_EXPOSURE: 'Unknown — unseen status not verified', UNKNOWN_PRETRAINING_EXPOSURE: 'Unknown pretraining overlap', UNKNOWN: 'Unknown — unseen status not verified'}[context.training_exposure] || 'Not recorded';
   for (const id of ['topExposure', 'metadataExposure']) setText(id, exposure);
   for (const id of ['topDataset', 'metadataDataset']) setText(id, context.dataset || 'Not recorded');
 
   setText('metricState', saved ? 'Saved result' : 'Fresh inference');
   setText('resultBadge', saved ? 'SAVED RESULT · NO NEW INFERENCE' : 'FRESH INFERENCE COMPLETE');
-  setText('runCheckpoint', backend.checkpoint || 'Not recorded');
+  const checkpointText = backend.members?.length ? backend.members.map(member => `Fold ${member.fold}: ${member.checkpoint_sha256}`).join('\n') : backend.checkpoint_sha256 || backend.checkpoint || 'Not recorded';
+  setText('runCheckpoint', checkpointText);
   setText('runDevice', data.device || 'Not recorded');
   const ttaLabel = backend.name === 'totalsegmentator' ? (backend.settings?.task === 'total_mr' ? 'Standard resolution · full MRI scan' : backend.settings?.fast ? 'Fast · coarser resolution' : 'Standard resolution') : backend.test_time_augmentation_enabled === true ? 'On · full augmentation' : backend.test_time_augmentation_enabled === false ? 'Off · faster inference' : 'Not recorded';
   setText('runTta', ttaLabel);

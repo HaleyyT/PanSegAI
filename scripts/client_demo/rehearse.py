@@ -30,6 +30,7 @@ def main():
     a=p.parse_args();bundle=a.bundle.resolve();out=a.out.resolve()
     if out.exists():p.error('Use a new output folder; prior runs are never overwritten.')
     out.mkdir(parents=True)
+    os.environ.setdefault('MPLCONFIGDIR',str(out/'plot-cache'))
     report={'schema_version':1,'status':'IN_PROGRESS','scope':'Client CPU MRI technical rehearsal; no anatomical-accuracy guarantee.',
         'platform':platform.platform(),'python':sys.version,'steps':{},'offline_scope':'Python network-denial hook in inference and its Python children; also disable Wi-Fi/network for the live demo.',
         'started_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())}

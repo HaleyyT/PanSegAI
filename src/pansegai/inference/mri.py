@@ -16,11 +16,15 @@ class MRIReviewBackend(NNUNetV2Backend):
     def _load_contract(self):
         root = self.bundle_root.expanduser().resolve()
         contract = json.loads((root / 'mri_review_contract.json').read_text())
+        if not isinstance(contract, dict):
+            raise ValueError('MRI binding must be a JSON object.')
         # Portable handovers keep asset paths relative to the binding directory.
         # Only path resolution changes; all original asset hashes remain checked.
         for key in ('checkpoint_path', 'results_root', 'trained_dataset_path', 'snapshot_path',
                     'preprocessing_contract_path', 'artifact_integrity_path', 'protocol_manifest_path'):
             if key in contract:
+                if not isinstance(contract[key], str) or not contract[key]:
+                    raise ValueError(f'MRI binding {key} must be a nonempty path.')
                 value = Path(contract[key]).expanduser()
                 contract[key] = str((value if value.is_absolute() else root / value).resolve())
         contract['review_bundle_root'] = str(root)

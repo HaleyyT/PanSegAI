@@ -30,7 +30,7 @@ def test_demo_replay_rejects_training_or_validation_exposure(release):
         file=release.root/f'training{fold}.json'
         file.write_text(json.dumps({'fold':fold,'checkpoint_sha256':policy['checkpoint_sha256'][str(fold)],'split':{'train':['TRAIN'],'val':['VAL']}}))
         entries.append({'path':file.name,'sha256':sha(file)})
-    policy['client_demo_cases']=[{'scope':'CLIENT_DEMONSTRATION_REPLAY','case_id':'UNSEEN','training_evidence':entries}]
+    policy['client_demo_cases']=[{'scope':'CLIENT_DEMONSTRATION_REPLAY','case_id':'UNSEEN','training_evidence':entries,'input_sha256':'a'*64,'reference_sha256':'b'*64,'dataset':'fixture'}]
     release.policy.write_text(json.dumps(policy))
     assert load_release_policy(release.policy,release.fold0)['client_demo_cases']
     for field in ['train','val']:
@@ -46,6 +46,18 @@ def test_offline_hook_blocks_connections_in_child_process():
     result=subprocess.run([sys.executable,'-c',"import os,socket; assert os.environ['PANSEGAI_OFFLINE_GUARD_ACTIVE']=='1'; socket.create_connection(('example.com',443))"],env=env,capture_output=True,text=True)
     assert result.returncode!=0
     assert 'Python network access is disabled' in result.stderr
+
+
+@pytest.mark.parametrize('value',[[],None,'not an object'])
+def test_malformed_mri_binding_is_a_clear_validation_error(bundle,value):
+    (bundle.root/'mri_review_contract.json').write_text(json.dumps(value))
+    with pytest.raises(ValueError,match='JSON object'):MRIReviewBackend(bundle.root)._load_contract()
+
+
+@pytest.mark.parametrize('value',[[],None,{'client_demo_cases':'invalid'}])
+def test_malformed_release_policy_is_a_clear_validation_error(release,value):
+    release.policy.write_text(json.dumps(value))
+    with pytest.raises(ValueError):load_release_policy(release.policy,release.fold0)
 
 
 def test_cpu_lock_has_no_cuda_or_unpinned_requirements():
