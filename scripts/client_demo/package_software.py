@@ -25,7 +25,13 @@ def main():
     prefix = f'pansegai-software-{version}/'
     source = []
     for name in subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split('\0'):
-        if not name or name.startswith('docs/Lecture Slides/'):
+        if not name:
+            continue
+        # Runtime code is independent of archived research reports and lecture material.
+        proof = {'reports/validation/client_model_handover_20261028.json', 'reports/validation/viewer_layout_20261028.json', 'reports/validation/software_asset_distribution_20261028.json'}
+        if name.startswith(('analysis/', 'notebooks/', 'reports/')) and name not in proof:
+            continue
+        if name.startswith('docs/') and not name.startswith('docs/deployment/'):
             continue
         if name.endswith(('.pth', '.ckpt', '.pt', '.onnx')):
             parser.error('Model bytes must not enter a software release: ' + name)
@@ -41,7 +47,7 @@ def main():
                 'distribution': 'Software on private GitHub; pinned checkpoints/configs/private demo materials/cache reused from Restricted Drive.',
                 'existing_small_repository_demo_fixtures': ['prototype/assets/ct_scan.nii.gz', 'prototype/assets/pancreas_mask.nii.gz'],
                 'private_final_models_or_new_clinical_demo_volumes_included': False,
-                'source_files': len(source), 'full_client_acceptance': False,
+                'source_files': len(source), 'archival_research_reports_figures_lecture_material_excluded': True, 'full_client_acceptance': False,
                 'instructions': 'docs/deployment/software_and_private_assets.md'}
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
