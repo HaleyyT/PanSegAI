@@ -1,0 +1,63 @@
+"""Build a small GitHub software ZIP; checkpoints and dependency caches stay on Drive."""
+from pathlib import Path
+import argparse
+import hashlib
+import json
+import subprocess
+import tomllib
+import zipfile
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    output = args.output.expanduser().resolve()
+    if output.exists():
+        parser.error('Choose a new output path; earlier releases are preserved.')
+    if subprocess.check_output(['git', 'status', '--porcelain'], cwd=root, text=True):
+        parser.error('Commit the reviewed source before packaging.')
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+    version = tomllib.loads((root / 'pyproject.toml').read_text())['project']['version']
+    pin = root / 'releases/assets/client-assets-20261028.1.json'
+    asset = json.loads(pin.read_text())
+    prefix = f'pansegai-software-{version}/'
+    source = []
+    for name in subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split('\0'):
+        if not name or name.startswith('docs/Lecture Slides/'):
+            continue
+        if name.endswith(('.pth', '.ckpt', '.pt', '.onnx')):
+            parser.error('Model bytes must not enter a software release: ' + name)
+        if name.endswith(('.nii', '.nii.gz', '.dcm', '.dicom')) and name not in {'prototype/assets/ct_scan.nii.gz', 'prototype/assets/pancreas_mask.nii.gz'}:
+            parser.error('New medical volumes must remain in private assets: ' + name)
+        path = root / name
+        if path.is_file():
+            source.append((name, path))
+    metadata = {'schema_version': 1, 'software_version': version, 'source_commit': commit,
+                'asset_version': asset['asset_version'],
+                'asset_manifest_sha256': hashlib.sha256(pin.read_bytes()).hexdigest(),
+                'asset_download': asset['distribution']['url'],
+                'distribution': 'Software on private GitHub; pinned checkpoints/configs/private demo materials/cache reused from Restricted Drive.',
+                'existing_small_repository_demo_fixtures': ['prototype/assets/ct_scan.nii.gz', 'prototype/assets/pancreas_mask.nii.gz'],
+                'private_final_models_or_new_clinical_demo_volumes_included': False,
+                'source_files': len(source), 'full_client_acceptance': False,
+                'instructions': 'docs/deployment/software_and_private_assets.md'}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name, path in source:
+            archive.write(path, prefix + name)
+        archive.writestr(prefix + 'SOFTWARE_RELEASE.json', json.dumps(metadata, indent=2) + '\n')
+    with zipfile.ZipFile(output) as archive:
+        assert archive.testzip() is None
+        assert len(archive.namelist()) == len(set(archive.namelist())) == len(source) + 1
+    with output.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    output.with_suffix(output.suffix + '.sha256').write_text(f'{digest}  {output.name}\n')
+    receipt = {**metadata, 'archive': output.name, 'archive_bytes': output.stat().st_size, 'archive_sha256': digest, 'CRC_and_unique_members': 'PASS'}
+    output.with_suffix('.json').write_text(json.dumps(receipt, indent=2) + '\n')
+    print(json.dumps(receipt, indent=2))
+
+
+if __name__ == '__main__':
+    main()

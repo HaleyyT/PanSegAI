@@ -1,6 +1,7 @@
 """Portable commands for the private single-checkpoint Mac demo release.
 
-Copy this script to CLIENT_DEMO.py beside source/, handover/ and demo_materials/.
+Use --assets-dir for the downloaded private assets; source can update independently.
+The legacy combined CLIENT_DEMO.py package remains supported.
 The same pansegai entry point handles inference, rejection and saved-mask scoring.
 """
 from pathlib import Path
@@ -13,7 +14,8 @@ import sys
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['setup', 'check', 'mri', 'ct', 'reject', 'score', 'replay', 'replay-ensemble', 'verify-case'])
-    parser.add_argument('--release', type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument('--release', '--assets-dir', dest='release', type=Path, default=Path(__file__).resolve().parent, help='Private asset folder containing handover/, demo materials and the wheel cache.')
+    parser.add_argument('--source', type=Path, help='Current software checkout; auto-detected when run from scripts/client_demo/.')
     parser.add_argument('--python', type=Path, help='An already verified client environment; normally auto-detected.')
     parser.add_argument('--out', type=Path, help='New output folder, or a new JSON file for score.')
     parser.add_argument('--prediction', type=Path, help='Saved mask to score; no inference is run by score.')
@@ -21,9 +23,10 @@ def main(argv=None):
     parser.add_argument('--dry-run', action='store_true', help='Show the exact command without running it.')
     args = parser.parse_args(argv)
     root = args.release.expanduser().resolve()
-    source = root / 'source'
-    if not all((root / name).is_dir() for name in ['source', 'handover']):
-        parser.error('Keep CLIENT_DEMO.py beside the extracted source and handover folders; use --release if needed.')
+    checkout = Path(__file__).resolve().parents[2]
+    source = (args.source or (checkout if (checkout / 'pyproject.toml').is_file() else root / 'source')).expanduser().resolve()
+    if not (root / 'handover').is_dir() or not (source / 'pyproject.toml').is_file():
+        parser.error('Choose the private asset folder with --assets-dir and the current software checkout with --source. The legacy combined source/ and handover/ layout also works.')
     python = args.python or source / '.venv-client' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     python = python.expanduser().resolve()
     cli = python.with_name('pansegai.exe' if os.name == 'nt' else 'pansegai')
