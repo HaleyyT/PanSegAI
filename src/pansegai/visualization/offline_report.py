@@ -165,11 +165,11 @@ def export_offline_report(image_path: Path, prediction_path: Path, output: Path,
     page = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">'
             '<title>' + html.escape(title) + '</title><style>' + css + '</style></head><body><main>'
-            '<header><p class="offline-eyebrow">PANSEGAI · OFFLINE SCAN REVIEW</p><h1>' + html.escape(title) + '</h1>'
-            '<p>Browse the scan and explore the predicted surface. All viewer data is stored in this file.</p></header>'
+            '<header class="offline-header"><p class="offline-eyebrow">PANSEGAI · OFFLINE SCAN REVIEW</p><h1>' + html.escape(title) + '</h1>'
+            '<p>Review the scan, compare masks and explore the surface. This file works offline.</p></header>'
             '<div class="offline-summary"><span>' + html.escape(modality) + '</span><span>' + str(manifest['count']) + ' axial slices</span><span>' + volume_label + '</span><span>' + html.escape(source['reference_status']) + '</span></div>'
-            + metrics_html + '<div class="offline-grid">' + slices_html + surface_html + '</div>'
-            '<script id="report-evidence" type="application/json">' + _json(source) + '</script>'
+            + '<div class="offline-grid">' + slices_html + surface_html + '</div>' + metrics_html
+            + '<script id="report-evidence" type="application/json">' + _json(source) + '</script>'
             '<details><summary>Original geometry and run evidence</summary><pre>' + html.escape(json.dumps(source, indent=2, allow_nan=False)) + '</pre></details>'
             '<footer>Research use only. Not a clinical service. Display controls never change the source scan, prediction or measurements. This file contains scan-derived data.</footer>'
             '<script id="slice-data" type="application/json">' + _json({'manifest': manifest, 'frames': frames}) + '</script>' + surface_data + '<script>' + scripts + '</script></main></body></html>')

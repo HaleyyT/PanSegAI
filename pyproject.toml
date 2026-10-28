@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pansegai"
-version = "0.3.6"
+version = "0.3.7"
 description = "Pancreas segmentation tooling for the COMP3888 PanSegAI project."
 readme = "README.md"
 requires-python = ">=3.11"
