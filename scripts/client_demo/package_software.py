@@ -31,7 +31,7 @@ def main():
         proof = {'reports/validation/client_model_handover_20261028.json', 'reports/validation/viewer_layout_20261028.json', 'reports/validation/software_asset_distribution_20261028.json'}
         if name.startswith(('analysis/', 'notebooks/', 'reports/')) and name not in proof:
             continue
-        if name.startswith('docs/') and not name.startswith('docs/deployment/'):
+        if name.startswith('docs/') and not name.startswith(('docs/deployment/', 'docs/recording/')):
             continue
         if name.endswith(('.pth', '.ckpt', '.pt', '.onnx')):
             parser.error('Model bytes must not enter a software release: ' + name)

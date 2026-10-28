@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pansegai", description="PanSegAI pancreas segmentation tooling.",)
     commands = parser.add_subparsers(dest="command", required=True)
 
+    commands.add_parser('client-studio', help='Colourful guided CPU inference with the sealed CT/MRI client routes; pass --config handover/routes.json.')
     infer = commands.add_parser("infer", help="Segment the pancreas in CT or verified MRI T2 development NIfTI.", description="Run pancreas segmentation using a selected inference backend.", formatter_class=argparse.ArgumentDefaultsHelpFormatter,)
     infer.add_argument("--input", type=Path, required=True, help="Input 3D CT or verified MRI T2 review image (.nii or .nii.gz).",)
     destination=infer.add_mutually_exclusive_group(required=True)
@@ -484,8 +485,11 @@ def _run_visualize(arguments: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the PanSegAI command-line interface."""
-    parser = build_parser()
     tokens=list(sys.argv[1:] if argv is None else argv)
+    if tokens and tokens[0] == 'client-studio':
+        from pansegai.cli.client import main as client_main
+        return client_main(['--interactive', *tokens[1:]])
+    parser = build_parser()
     known={'infer','models','serve','verify-run','visualize-3d','render3d','report','evaluate-case','serve-fold2','serve-mri-review','serve-mri','configure','doctor','demo','studio','inspect','review','visualize'}
     if tokens and not tokens[0].startswith('-') and tokens[0] not in known:
         if tokens[0].lower().endswith(('.nii','.nii.gz')) or Path(tokens[0]).exists():

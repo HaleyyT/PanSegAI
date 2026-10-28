@@ -66,7 +66,8 @@ def test_corrupt_model_is_rejected(release):
     with pytest.raises(ValueError,match='missing or changed'):client.preflight(release)
 
 
-def test_launcher_writes_real_synthetic_outputs_and_registry(release,tmp_path,monkeypatch,capsys):
+@pytest.mark.parametrize('modality,interactive',[('CT',False),('MRI_T2',False),('CT',True),('MRI_T2',True)])
+def test_launcher_writes_real_synthetic_outputs_and_registry(release,tmp_path,monkeypatch,capsys,modality,interactive):
     scan=tmp_path/'scan.nii.gz';image=nib.Nifti1Image(np.arange(60,dtype=np.float32).reshape(3,4,5),np.eye(4));image.header.set_xyzt_units('mm');nib.save(image,scan)
     def predict(self,image,*,device):
         contract,_,_=frozen.load_binding(self.bundle_root)
@@ -81,7 +82,14 @@ def test_launcher_writes_real_synthetic_outputs_and_registry(release,tmp_path,mo
         return SimpleNamespace(returncode=cli_main(command[1:])) if Path(command[0]).name in {'pansegai','pansegai.exe'} else original_run(command,**kwargs)
     monkeypatch.setattr(client.subprocess,'run',run)
     out=tmp_path/'results'
-    assert client.main(['--config',str(release),'--modality','MRI_T2','--input',str(scan),'--out',str(out)])==0
+    if interactive:
+        from pansegai.cli import studio
+        monkeypatch.setattr(studio.sys.stdin,'isatty',lambda:True)
+        answers=iter([modality,str(scan),'none',str(out),True])
+        monkeypatch.setattr(studio,'_answer',lambda q:next(answers))
+    options=['--config',str(release),'--modality',modality,'--input',str(scan),'--out',str(out)]
+    if interactive:options.append('--interactive')
+    assert client.main(options)==0
     receipt=json.loads((out/'run-receipt.json').read_text());assert receipt['status']=='SUCCESS'
     assert (out/'run_registry.csv').is_file() and not (tmp_path/'scan.json').exists()
     assert (out/'scan_report/static-overlays.html').is_file()
