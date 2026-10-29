@@ -17,18 +17,10 @@ from datetime import datetime, timezone
 from scripts.client_demo.bundle_setup import discover, unpack_bundle, read_pin
 from scripts.client_demo.verify_assets import verify_assets
 from scripts.client_demo.setup_client import install_packages
+from pansegai.cli.local_setup import BINDING, source_fingerprint
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = '.pansegai-client.json'
-
-
-def source_fingerprint(root):
-    digest = hashlib.sha256()
-    for path in sorted([*root.glob('requirements/client-*.txt'), root / 'pyproject.toml', root / 'setup.py',
-                        *root.glob('src/**/*.py'), *root.glob('prototype/*.js'), *root.glob('prototype/*.html'),
-                        *root.glob('prototype/*.css')]):
-        digest.update(path.relative_to(root).as_posix().encode() + b'\0' + path.read_bytes())
-    return digest.hexdigest()
 
 
 def client_python(root):
@@ -67,10 +59,13 @@ def setup_lock(root):
 
 
 def save_state(root, state):
-    path = root / STATE
+    save_record(root / STATE, state)
+
+
+def save_record(path, state):
     temporary = None
     try:
-        with NamedTemporaryFile(mode='w', dir=root, prefix='.pansegai-state-', suffix='.tmp', delete=False) as stream:
+        with NamedTemporaryFile(mode='w', dir=path.parent, prefix='.pansegai-state-', suffix='.tmp', delete=False) as stream:
             temporary = Path(stream.name)
             json.dump(state, stream, indent=2)
             stream.write('\n')
@@ -169,29 +164,50 @@ def setup(root, manifest, args):
         state.update(phase='READY', source_fingerprint=fingerprint, qa_tools=not args.without_qa,
                      verified_utc=datetime.now(timezone.utc).isoformat())
         save_state(root, state)
+        save_record(python.parent.parent / BINDING, {
+            'schema_version': 1, 'software_root': str(root),
+            'environment_id': state['environment_id'], 'manifest_sha256': state['manifest_sha256']})
         print('SETUP_READY. Next: ' + ('py -3.11' if os.name == 'nt' else 'python3.11') + ' start.py', flush=True)
         print('Readiness is not accuracy, clinical approval or full client sign-off.', flush=True)
 
 
+def open_terminal(root):
+    """Enable the owned console command only for a dedicated child terminal."""
+    environment = os.environ.copy()
+    environment['PATH'] = str(client_python(root).parent) + os.pathsep + environment.get('PATH', '')
+    for name in ('PYTHONPATH', 'PANSEGAI_ROUTES_CONFIG', 'PANSEGAI_OFFLINE'):
+        environment.pop(name, None)
+    shell = [str(Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/cmd.exe'), '/D', '/K'] if sys.platform == 'win32' else ['/bin/bash', '--noprofile', '--norc', '-i']
+    print('PANSEGAI TERMINAL READY. Run: pansegai "scan.nii.gz" --out results/run-01\nType exit to return to your previous terminal. No permanent settings changed.', flush=True)
+    return subprocess.run(shell, cwd=root, env=environment).returncode
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', default='run', choices=['setup', 'check', 'run', 'test'])
+    parser.add_argument('action', nargs='?', default='run', choices=['setup', 'check', 'run', 'test', 'terminal'])
+    parser.add_argument('--shell', action='store_true', help='With setup: also open a ready terminal for pansegai <input> --out <dir>.')
     parser.add_argument('--bundle', type=Path, help='Only needed if more than one local bundle is present.')
     parser.add_argument('--offline', action='store_true', help='Setup only from a compatible supplied cache; never download packages.')
     parser.add_argument('--without-qa', action='store_true', help='Runtime-only setup; useful when QA wheels are not cached offline.')
     parser.add_argument('--docker', action='store_true', help='With test: include public source-only Docker build/smoke.')
     args = parser.parse_args(argv)
+    if args.shell and args.action != 'setup':
+        parser.error('--shell is only for setup; use start.py terminal for later command sessions.')
     root = ROOT
     manifest = root / 'releases/assets/client-assets-20261028.1.json'
     try:
         if args.action == 'setup':
             setup(root, manifest, args)
-            return 0
+            return open_terminal(root) if args.shell else 0
         state, assets = load_state(root, manifest)
         python = client_python(root)
         if state.get('phase') != 'READY' or not python.is_file() or state.get('source_fingerprint') != source_fingerprint(root):
             raise ValueError('Setup is incomplete or this software changed. Run start.py setup again; earlier results are preserved.')
         verify_owner(root, state)
+        if args.action == 'terminal':
+            from pansegai.cli.local_setup import managed_routes
+            managed_routes(python.parent.parent)
+            return open_terminal(root)
         if args.action == 'test':
             if not state.get('qa_tools'):
                 raise ValueError('QA tools were not installed. Run start.py setup online without --without-qa first.')

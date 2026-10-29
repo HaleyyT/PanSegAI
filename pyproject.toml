@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-pansegai = "pansegai.cli.main:main"
+pansegai = "pansegai.cli.entrypoint:main"
 
 [project.optional-dependencies]
 dev = [

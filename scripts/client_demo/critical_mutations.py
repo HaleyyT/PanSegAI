@@ -38,6 +38,8 @@ ENSEMBLE = 'src/pansegai/inference/mri_ensemble_check.py'
 FROZEN = 'src/pansegai/inference/frozen.py'
 RUNNER = 'src/pansegai/inference/runner.py'
 ACCEPTANCE = 'src/pansegai/evaluation/acceptance.py'
+LOCAL = 'src/pansegai/cli/local_setup.py'
+ENTRY = 'src/pansegai/cli/entrypoint.py'
 MUTATIONS = (
     Mutation('sum-not-mean', ENSEMBLE, 'total += array.astype(np.float32) / 3',
              'total += array.astype(np.float32)', 'tests/unit/test_mri_ensemble_check.py::test_probability_mean_is_neither_mask_voting_nor_logit_mean'),
@@ -77,6 +79,16 @@ MUTATIONS = (
              'score=2*int((mask&other).sum())/denominator if denominator else 1.',
              'score=2*int((mask&other).sum())/denominator if denominator else 0.',
              'tests/unit/test_quality_contracts.py::test_device_dice_empty_and_full_masks_keep_denominator'),
+    Mutation('ignore-managed-source-change', LOCAL,
+             "or state.get('source_fingerprint') != source_fingerprint(root)", '',
+             'tests/unit/test_managed_command.py::test_managed_damage_never_becomes_legacy_ct'),
+    Mutation('ignore-managed-route-hash', LOCAL,
+             "hashlib.sha256(route.read_bytes()).hexdigest() != pin['sha256']", 'False',
+             'tests/unit/test_managed_command.py::test_managed_damage_never_becomes_legacy_ct'),
+    Mutation('allow-managed-device-override', ENTRY, "any(d != 'cpu' for d in devices)", 'False',
+             'tests/unit/test_managed_command.py::test_managed_conflicts_are_precise_and_fail_closed'),
+    Mutation('omit-managed-route-injection', ENTRY, "*([] if explicit else ['--config', str(route)])", '*[]',
+             'tests/unit/test_managed_command.py::test_managed_options_bind_cpu_without_shell_or_extra_user_arguments'),
 )
 
 
@@ -131,15 +143,17 @@ def main(argv=None):
         parser.error('Evidence directory already exists.')
     tests = sorted({m.test for m in MUTATIONS})
     files = {t.split('::')[0] for t in tests} | {'tests/conftest.py'}
+    files |= {'tests/unit/test_client_start.py', 'tests/unit/test_client_release_workflow.py'}
     hashes = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
               for name in sorted(files | {m.module for m in MUTATIONS})}
     report = {'schema_version': 1, 'status': 'FAIL', 'source_sha256': hashes,
-              'scope': '17 hand-selected software defects only; not exhaustive mutation coverage, model accuracy or hardware acceptance',
+              'scope': f'{len(MUTATIONS)} hand-selected software defects only; not exhaustive mutation coverage, model accuracy or hardware acceptance',
               'baseline': 'NOT_RUN', 'mutations': []}
     with TemporaryDirectory(prefix='pansegai-mutation-') as directory:
         project = Path(directory)
         (project / '_mutation_probe.py').write_text(PROBE)
         shutil.copytree(ROOT / 'src', project / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        shutil.copytree(ROOT / 'scripts/client_demo', project / 'scripts/client_demo', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         shutil.copy2(ROOT / 'pyproject.toml', project / 'pyproject.toml')
         for name in files:
             destination = project / name
