@@ -8,6 +8,7 @@ include docs/deployment/mri_cpu_client_demo.md
 include docs/deployment/client_dod_audit_20261028.md
 include CLIENT_START_HERE.md run_client.py
 include run_tests.py
+include start.py
 include requirements/client-qa.txt
 include requirements/client-cpu.txt
 recursive-include scripts/client_demo *.py

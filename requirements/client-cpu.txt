@@ -1,5 +1,5 @@
 # Python 3.11 CPU demo. Exact versions from the existing CPU environment.
-# Install torch from the official CPU index on Windows/Linux (setup_client.py).
+# Windows uses exact PyPI wheels; Linux CPU-index runtime still needs acceptance.
 acvl_utils==0.2.6
 annotated-doc==0.0.5
 annotated-types==0.8.0

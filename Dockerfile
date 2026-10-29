@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# Uses only built-in Dockerfile syntax; no extra mutable frontend image download.
 # Source-only smoke image; no clinical/model assets are copied into any layer.
 FROM python:3.11-slim@sha256:673719e071ecf27434fd2635bbd8d00f49f4fdd81f243143438a42ced8bedf60 AS software-smoke
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MPLCONFIGDIR=/tmp/matplotlib

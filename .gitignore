@@ -29,6 +29,14 @@ env/
 coverage.xml
 htmlcov/
 qa-results/
+.pansegai-*.json
+.pansegai-*.tmp
+.pansegai-setup.lock
+assets/client-assets-*/
+client-model-release-*/
+PanSegAI*Handover*.zip
+/*.zip
+/assets/
 
 # Secrets
 .env

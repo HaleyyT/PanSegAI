@@ -129,7 +129,7 @@ def main(argv=None):
         absent('saved-run', 'No real inference metadata supplied; synthetic tests are not real model acceptance.')
     if args.docker:
         tag = 'pansegai-qa:' + output.name.lower().replace('_', '-')[:48]
-        if run('docker-build', ['docker', 'build', '--target', 'software-smoke', '-t', tag, str(ROOT)])['status'] == 'PASS':
+        if run('docker-build', [python, str(ROOT / 'scripts/client_demo/docker_build.py'), '--context', str(ROOT), '--tag', tag])['status'] == 'PASS':
             run('docker-smoke', ['docker', 'run', '--rm', '--network=none', '--read-only', '--tmpfs', '/tmp', tag, '--help'])
     else:
         absent('docker', 'Not requested; use --docker with a running daemon for build/run validation.')
