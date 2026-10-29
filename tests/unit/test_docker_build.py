@@ -38,3 +38,28 @@ def test_bad_context_and_tag_reject_before_docker(tmp_path, monkeypatch):
         docker.public_build(tmp_path, 'private.registry/image')
     with pytest.raises(ValueError, match='allowlisted'):
         docker.public_build(tmp_path, 'pansegai-qa:fixture')
+
+
+def test_local_context_lookup_is_bounded_and_does_not_query_auth(monkeypatch):
+    calls = []
+    def run(argv, **kw):
+        calls.append((argv, kw)); return SimpleNamespace(stdout='unix:///local/socket\n')
+    monkeypatch.setattr(docker.subprocess, 'run', run)
+    assert docker.local_endpoint({}) == 'unix:///local/socket'
+    assert calls[0][0] == ['docker', 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']
+    assert calls[0][1]['timeout'] == 15
+
+
+def test_docker_cli_propagates_build_error_and_rejects_bad_timeout(monkeypatch):
+    calls = []
+    monkeypatch.setattr(docker, 'public_build', lambda *a, **kw: calls.append((a, kw)))
+    assert docker.main(['--tag', 'pansegai-qa:fixture', '--timeout', '42']) == 0
+    assert calls[0][1]['timeout'] == 42
+    with pytest.raises(SystemExit) as exc:
+        docker.main(['--tag', 'pansegai-qa:fixture', '--timeout', '0'])
+    assert exc.value.code == 2
+    def fail(*a, **kw): raise ValueError('synthetic build failure')
+    monkeypatch.setattr(docker, 'public_build', fail)
+    with pytest.raises(SystemExit) as exc:
+        docker.main(['--tag', 'pansegai-qa:fixture'])
+    assert exc.value.code == 1

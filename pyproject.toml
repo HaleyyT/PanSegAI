@@ -65,7 +65,7 @@ markers = [
 
 [tool.coverage.run]
 branch = true
-source = ["pansegai"]
+source = ["pansegai", "scripts.client_demo.bundle_setup", "scripts.client_demo.client_start", "scripts.client_demo.docker_build", "scripts.client_demo.setup_client"]
 
 [tool.coverage.report]
 show_missing = true

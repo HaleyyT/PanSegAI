@@ -2,6 +2,7 @@
 import hashlib
 import json
 import subprocess
+import zipfile
 from types import SimpleNamespace
 
 import pytest
@@ -140,3 +141,66 @@ def test_windows_arm_and_32_bit_python_reject_before_extraction(project, monkeyp
     monkeypatch.setattr(start.sys, 'maxsize', 2**31 - 1)
     assert start.main(['setup']) == 2
     assert not calls and not (root / start.STATE).exists()
+
+
+@pytest.mark.parametrize('offline', [False, True])
+def test_child_command_uses_argument_list_and_clears_stale_environment(tmp_path, monkeypatch, offline):
+    monkeypatch.setenv('PYTHONPATH', 'stale path')
+    monkeypatch.setenv('PANSEGAI_OFFLINE', 'old')
+    monkeypatch.setenv('PANSEGAI_ROUTES_CONFIG', 'old config')
+    calls = []
+    monkeypatch.setattr(start.subprocess, 'run', lambda argv, **kw: calls.append((argv, kw)))
+    start.command(['python with spaces', '--config', tmp_path/'path with spaces.json'], tmp_path, offline=offline)
+    argv, kw = calls[0]
+    assert argv == ['python with spaces', '--config', str(tmp_path/'path with spaces.json')]
+    assert kw['cwd'] == tmp_path and kw['check'] is True and 'shell' not in kw
+    assert 'PANSEGAI_ROUTES_CONFIG' not in kw['env']
+    if offline:
+        assert kw['env']['PANSEGAI_OFFLINE'] == '1' and kw['env']['CUDA_VISIBLE_DEVICES'] == ''
+        assert kw['env']['PYTHONPATH'] == str(tmp_path/'src/pansegai/runtime_offline')
+    else:
+        assert 'PYTHONPATH' not in kw['env'] and 'PANSEGAI_OFFLINE' not in kw['env']
+
+
+def test_failed_state_serialisation_preserves_previous_state_and_removes_only_own_temp(project):
+    root, _, _ = project
+    path = root / start.STATE; path.write_bytes(b'previous state')
+    with pytest.raises(TypeError, match='not JSON serializable'):
+        start.save_state(root, {'unsupported': object()})
+    assert path.read_bytes() == b'previous state'
+    assert not list(root.glob('.pansegai-state-*.tmp'))
+
+
+@pytest.mark.parametrize('value', [[], {'schema_version': True}, {'schema_version': 1, 'software_root': 'different'}])
+def test_wrong_setup_state_is_refused_without_commands(project, value):
+    root, _, calls = project
+    (root / start.STATE).write_text(json.dumps(value))
+    assert start.main([]) == 2
+    assert not calls
+
+
+def test_zip_setup_really_extracts_before_preflight(project):
+    root, assets, calls = project
+    (assets / 'handover/routes.json').unlink(); (assets/'handover').rmdir(); assets.rmdir()
+    path = root / 'Bundle (1).zip'
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('original/handover/routes.json', b'{}')
+    original = path.read_bytes()
+    assert start.main(['setup']) == 0
+    state = json.loads((root/start.STATE).read_text())
+    assert state['assets'] == 'assets/fixture'
+    assert (root/'assets/fixture/handover/routes.json').read_bytes() == b'{}'
+    assert path.read_bytes() == original
+    assert str(root/'assets/fixture/handover/routes.json') == calls[-1][1][-1]
+
+
+def test_offline_cache_selection_passes_no_index_to_qa_installer(project, monkeypatch):
+    root, assets, calls = project
+    cache = assets / 'wheelhouse'; cache.mkdir(); (cache/'wheelhouse.json').write_text('{}')
+    monkeypatch.setattr(start.sys, 'platform', 'darwin')
+    monkeypatch.setattr(start.platform, 'machine', lambda: 'arm64')
+    assert start.main(['setup', '--offline']) == 0
+    install = next(c for c in calls if c[0] == 'install')
+    assert install[1][2] == cache
+    qa_install = next(c for c in calls if c[0] == 'command' and 'install' in c[1])
+    assert qa_install[1][-3:] == ['--no-index', '--find-links', str(cache)]

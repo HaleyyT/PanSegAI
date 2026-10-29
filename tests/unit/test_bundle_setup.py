@@ -107,10 +107,50 @@ def test_outside_explicit_bundle_is_not_read(tmp_path, pin):
         bundle.discover(root, manifest, tmp_path / 'outside.zip')
 
 
-@pytest.mark.parametrize('value', [[], {}, {'schema_version': 1, 'files': []},
-    {'schema_version': 1, 'files': {'handover/routes.json': {'bytes': True, 'sha256': 'a' * 64}}},
-    {'schema_version': 1, 'files': {'handover/routes.json': {'bytes': 1, 'sha256': 'wrong'}}}])
-def test_malformed_pin_rejects(tmp_path, value):
-    path = tmp_path / 'pin.json'; path.write_text(json.dumps(value))
-    with pytest.raises(ValueError, match='manifest|size|hash'):
+@pytest.mark.parametrize('kind,message', [('object','asset manifest'), ('files','asset manifest'),
+    ('version','manifest version'), ('size','pinned asset size'), ('hash','pinned asset hash')])
+def test_malformed_pin_rejects(pin, kind, message):
+    path, _ = pin; value = json.loads(path.read_text())
+    if kind == 'object': value = []
+    elif kind == 'files': value['files'] = []
+    elif kind == 'version': value['asset_version'] = 'two/components'
+    elif kind == 'size': value['files']['handover/routes.json']['bytes'] = True
+    else: value['files']['handover/routes.json']['sha256'] = 'wrong'
+    path.write_text(json.dumps(value))
+    with pytest.raises(ValueError, match=message):
         bundle.read_pin(path)
+
+
+def test_extracted_choice_and_ambiguous_directories_are_explicit(tmp_path, pin):
+    manifest, files = pin
+    for name in ['one', 'two']:
+        folder = tmp_path / name
+        for member, data in files.items():
+            path = folder / member; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(data)
+    with pytest.raises(ValueError, match='More than one extracted'):
+        bundle.discover(tmp_path, manifest)
+    assert bundle.discover(tmp_path, manifest, tmp_path/'one') == ('directory', (tmp_path/'one').resolve())
+    with pytest.raises(ValueError, match='existing asset folder or ZIP'):
+        bundle.discover(tmp_path, manifest, tmp_path/'missing')
+
+
+def test_archive_member_limit_is_checked_before_processing(pin):
+    manifest, _ = pin
+    with pytest.raises(ValueError, match='too many archive members'):
+        bundle.archive_members(SimpleNamespace(infolist=lambda: [None] * 20001), bundle.read_pin(manifest))
+
+
+def test_destination_race_preserves_other_writers_files(tmp_path, pin, monkeypatch):
+    manifest, files = pin
+    source = archive(tmp_path / 'bundle.zip', files)
+    destination = tmp_path / 'assets/pinned'
+    verify = bundle.verify_assets
+    def verify_then_race(*args):
+        result = verify(*args)
+        destination.mkdir(); (destination / 'keep').write_bytes(b'another writer')
+        return result
+    monkeypatch.setattr(bundle, 'verify_assets', verify_then_race)
+    with pytest.raises(ValueError, match='appeared during extraction'):
+        bundle.unpack_bundle(source, destination, manifest, reserve_bytes=0)
+    assert (destination/'keep').read_bytes() == b'another writer'
+    assert not (destination/'handover').exists()

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+import hashlib
 
 import pytest
 
@@ -35,6 +36,36 @@ def test_changed_offline_wheel_rejects_before_installer(tmp_path, monkeypatch):
     monkeypatch.setattr(setup.subprocess, 'run', lambda *a, **k: pytest.fail('Corrupt wheel reached installer'))
     with pytest.raises(ValueError, match='Offline wheel hash mismatch'):
         setup.install_packages(tmp_path, Path('python'), cache)
+
+
+def test_good_offline_cache_uses_verified_local_wheels_and_comparator_lock(tmp_path, monkeypatch):
+    cache = tmp_path/'cache'; cache.mkdir(); (cache/'fixture.whl').write_bytes(b'wheel')
+    (cache/'wheelhouse.json').write_text(json.dumps({'files': {'fixture.whl': hashlib.sha256(b'wheel').hexdigest()}}))
+    calls = []; monkeypatch.setattr(setup.subprocess, 'run', lambda command, **kw: calls.append(command))
+    setup.install_packages(tmp_path, Path('python'), cache, comparators=True)
+    assert calls[0][3:6] == ['install', '--no-index', '--find-links']
+    assert any('client-cpu-totalseg.txt' in str(a) for c in calls for a in c)
+
+
+@pytest.mark.parametrize('failure', [None, 'python', 'existing', 'cache'])
+def test_manual_setup_cli_preserves_safety_contract(tmp_path, monkeypatch, failure):
+    environment = tmp_path/'env'; cache = tmp_path/'cache'; cache.mkdir()
+    (cache/'fixture.whl').write_bytes(b'wheel')
+    digest = '0' * 64 if failure == 'cache' else hashlib.sha256(b'wheel').hexdigest()
+    (cache/'wheelhouse.json').write_text(json.dumps({'files': {'fixture.whl': digest}}))
+    monkeypatch.setattr(setup.sys, 'argv', ['setup_client.py','--venv',str(environment),'--wheelhouse',str(cache)])
+    if failure == 'python': monkeypatch.setattr(setup.sys, 'version_info', (3, 12))
+    if failure == 'existing': environment.mkdir(); (environment/'keep').write_bytes(b'original')
+    created, installed = [], []
+    monkeypatch.setattr(setup.venv.EnvBuilder, 'create', lambda self, path: created.append(path))
+    monkeypatch.setattr(setup, 'install_packages', lambda *a: installed.append(a))
+    if failure:
+        with pytest.raises(SystemExit) as exc: setup.main()
+        assert exc.value.code == 2 and not created and not installed
+        if failure == 'existing': assert (environment/'keep').read_bytes() == b'original'
+    else:
+        setup.main()
+        assert created == [environment.resolve()] and len(installed) == 1
 
 
 def test_readme_and_os_guides_use_shared_entry_and_resolve_local_links():

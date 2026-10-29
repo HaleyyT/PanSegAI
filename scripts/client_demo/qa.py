@@ -101,7 +101,9 @@ def main(argv=None):
     run('cli', [python, '-m', 'pansegai.cli.main', '--help'])
     run('pytest', [python, '-m', 'pytest', '-p', 'pytest_cov', 'tests',
         '-m', 'not gpu and not slow', '--strict-markers', '--strict-config',
-        '--cov=pansegai', '--cov-branch', f'--cov-fail-under={args.minimum_coverage}',
+        '--cov=pansegai', '--cov=scripts.client_demo.bundle_setup', '--cov=scripts.client_demo.client_start',
+        '--cov=scripts.client_demo.docker_build', '--cov=scripts.client_demo.setup_client',
+        '--cov-branch', f'--cov-fail-under={args.minimum_coverage}',
         '--cov-report=term-missing', f'--cov-report=html:{output / "coverage"}',
         f'--cov-report=json:{output / "coverage.json"}',
         f'--cov-report=xml:{output / "coverage.xml"}', f'--junitxml={output / "pytest.xml"}'])

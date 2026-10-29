@@ -83,6 +83,8 @@ def test_mutation_option_is_recorded_and_failure_blocks_qa(tmp_path, monkeypatch
     monkeypatch.setattr(qa.shutil, 'which', lambda name: '/fake/node')
     def execute(name, command, output, env, timeout):
         if name == 'pytest':
+            for module in ['bundle_setup', 'client_start', 'docker_build', 'setup_client']:
+                assert '--cov=scripts.client_demo.' + module in command
             (output / 'pytest.xml').write_text('<testsuite><testcase/></testsuite>')
         if name == 'critical-mutations':
             assert command[-2:] == ['--out', str(output / 'mutations')]
