@@ -76,3 +76,19 @@ def test_runner_summary_and_nonzero_propagation(tmp_path, monkeypatch, strict, f
     assert (output / 'SUMMARY.md').is_file()
     with pytest.raises(SystemExit):
         qa.main(['--out', str(output)])
+
+
+def test_mutation_option_is_recorded_and_failure_blocks_qa(tmp_path, monkeypatch):
+    monkeypatch.setattr(qa.importlib.util, 'find_spec', lambda name: True)
+    monkeypatch.setattr(qa.shutil, 'which', lambda name: '/fake/node')
+    def execute(name, command, output, env, timeout):
+        if name == 'pytest':
+            (output / 'pytest.xml').write_text('<testsuite><testcase/></testsuite>')
+        if name == 'critical-mutations':
+            assert command[-2:] == ['--out', str(output / 'mutations')]
+        return {'name': name, 'status': 'FAIL' if name == 'critical-mutations' else 'PASS'}
+    monkeypatch.setattr(qa, 'execute', execute)
+    assert qa.main(['--out', str(tmp_path / 'qa'), '--mutations']) == 1
+    report = json.loads((tmp_path / 'qa/summary.json').read_text())
+    assert report['status'] == 'FAIL'
+    assert next(s for s in report['stages'] if s['name'] == 'critical-mutations')['status'] == 'FAIL'

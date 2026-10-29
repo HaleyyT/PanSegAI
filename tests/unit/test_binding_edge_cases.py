@@ -10,8 +10,15 @@ from test_frozen_integration import sealed, sha
 from pansegai.inference import frozen
 
 
-@pytest.mark.parametrize('kind', ['status','ambiguous','recipe','profiles','missing-package','malformed'])
-def test_frozen_binding_rejects_contract_drift(sealed,monkeypatch,kind):
+@pytest.mark.parametrize('kind,message', [
+    ('status', 'Model recipe is not frozen'),
+    ('ambiguous', 'Frozen model identity is ambiguous'),
+    ('recipe', 'Unsupported frozen inference recipe'),
+    ('profiles', 'Both sealed device runtime profiles are required'),
+    ('missing-package', 'one exact sealed CPU or CUDA package profile'),
+    ('malformed', 'Malformed frozen model binding or recipe'),
+])
+def test_frozen_binding_rejects_contract_drift(sealed,monkeypatch,kind,message):
     freeze=sealed/'model_freeze.json';data=json.loads(freeze.read_text());model=data['models'][0]
     if kind=='status':data['status']='DRAFT'
     elif kind=='ambiguous':data['models'].append(model.copy())
@@ -24,7 +31,8 @@ def test_frozen_binding_rejects_contract_drift(sealed,monkeypatch,kind):
     else:model.pop('folds')
     freeze.write_text(json.dumps(data))
     monkeypatch.setitem(frozen.ACCEPTED,'MRI_T2',('test_mri_single',sha(freeze)))
-    with pytest.raises(ValueError):frozen.load_binding(sealed,check_runtime=True)
+    with pytest.raises(ValueError, match=message):
+        frozen.load_binding(sealed,check_runtime=True)
 
 
 def test_frozen_unknown_seal_and_disabled_tta_reject(sealed):
@@ -57,9 +65,25 @@ def test_frozen_backend_subprocess_and_cancellation_boundaries(sealed,monkeypatc
     with pytest.raises(ValueError,match='CPU or CUDA'):backend.predict(image,device='mps')
 
 
-@pytest.mark.parametrize('field,value', [('model','other'),('backend','other'),('disable_tta',True),('fast',True),('mri_review',True),('mri_release_policy',Path('policy')),('inference_strategy','ensemble'),('reference',Path('reference'))])
-def test_frozen_cli_rejects_recipe_overrides_before_inference(field,value):
+@pytest.mark.parametrize('field,value,message', [
+    ('model','other','selects the recorded nnU-Net checkpoint'),
+    ('backend','other','selects the recorded nnU-Net checkpoint'),
+    ('disable_tta',True,'conflicts with the frozen inference recipe'),
+    ('fast',True,'conflicts with the frozen inference recipe'),
+    ('mri_review',True,'conflicts with the frozen inference recipe'),
+    ('mri_release_policy',Path('policy'),'conflicts with the frozen inference recipe'),
+    ('inference_strategy','ensemble','frozen inference strategy is single'),
+    ('reference',Path('reference'),'requires --overlay-dir'),
+])
+def test_frozen_cli_rejects_recipe_overrides_before_inference(monkeypatch,field,value,message):
     args=SimpleNamespace(model=None,backend=None,disable_tta=False,fast=False,mri_review=False,
-        mri_release_policy=None,inference_strategy='single',_provided_options={'--inference-strategy'},reference=None,overlay_dir=None)
+        mri_release_policy=None,inference_strategy='single',_provided_options={'--inference-strategy'},reference=None,
+        overlay_dir=None,model_bundle=Path('must-not-load'))
     setattr(args,field,value)
-    with pytest.raises(ValueError):frozen.run_frozen_cli(args)
+    def forbidden(*args, **kwargs):
+        pytest.fail('Invalid options must reject before loading any model or running inference')
+    monkeypatch.setattr(frozen, 'load_binding', forbidden)
+    from pansegai.inference import runner
+    monkeypatch.setattr(runner, 'run_inference', forbidden)
+    with pytest.raises(ValueError, match=message):
+        frozen.run_frozen_cli(args)

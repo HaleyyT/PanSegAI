@@ -26,7 +26,8 @@ def test_budget_failure_is_a_real_failure(tmp_path):
 @pytest.mark.parametrize('budget',[0,-1,float('nan'),float('inf')])
 def test_invalid_budget_refused(tmp_path,budget):
     p,_,_=run(tmp_path)
-    with pytest.raises(ValueError):verify_saved_run(p,max_runtime_seconds=budget)
+    with pytest.raises(ValueError, match='Runtime budget must be positive and finite'):
+        verify_saved_run(p,max_runtime_seconds=budget)
 
 def test_cpu_gpu_equal_and_disagreement_failures(tmp_path):
     p,_,_=run(tmp_path);q,_,_=run(tmp_path,'cuda');r=verify_saved_run(p,comparison_metadata=q)

@@ -60,6 +60,7 @@ def main(argv=None):
     parser.add_argument('--saved-run', type=Path, help='Optional real inference metadata for saved-run acceptance.')
     parser.add_argument('--max-runtime-seconds', type=float, help='Prospectively chosen acceptance budget for saved-run.')
     parser.add_argument('--docker', action='store_true', help='Also build/run the source-only CPU container (may download public dependencies).')
+    parser.add_argument('--mutations', action='store_true', help='Also verify tests detect 17 selected defects in disposable source copies; no extra dependencies.')
     parser.add_argument('--strict', action='store_true', help='Exit nonzero for skips or any unevaluated optional gate.')
     parser.add_argument('--minimum-coverage', type=float, default=90.0, help='Combined line/branch coverage gate; default 90, not a clinical metric.')
     parser.add_argument('--timeout', type=int, default=1800, help='Maximum seconds per stage.')
@@ -109,6 +110,9 @@ def main(argv=None):
         run('browser-controls', [node, '--test', *[str(p) for p in sorted((ROOT / 'tests/unit').glob('*.cjs'))]])
     else:
         stages.append({'name': 'browser-controls', 'status': 'FAIL', 'reason': 'Node.js 22+ required; install before offline use.'})
+    if args.mutations:
+        run('critical-mutations', [python, str(ROOT / 'scripts/client_demo/critical_mutations.py'),
+                                  '--out', str(output / 'mutations')])
     if args.assets_dir:
         run('private-assets', [python, str(ROOT / 'scripts/client_demo/verify_assets.py'), '--assets-dir', str(args.assets_dir.expanduser().resolve())])
         run('model-runtime', [python, '-m', 'pansegai.cli.client', '--check', '--config',

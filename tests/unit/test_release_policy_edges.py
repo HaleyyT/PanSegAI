@@ -49,14 +49,25 @@ def test_release_policy_lineage_gates(release,kind):
         path.write_text(json.dumps(value));demo['training_evidence'][0]['sha256']=sha(path)
     release.policy.write_text(json.dumps(policy))
     if kind:
-        with pytest.raises(ValueError):runtime.load_release_policy(release.policy,root)
+        message = {'object': 'must be an object', 'scope': 'Invalid MRI research-deployment policy',
+            'single-fold': 'single-fold binding must be fold_0', 'snapshot': 'snapshot differs',
+            'demo-scope': 'three original training-lineage records', 'case': 'recorded case ID',
+            'hash': 'exact source hashes', 'entry': 'requires a path and SHA-256',
+            'escape': 'must stay inside the handover', 'evidence-hash': 'training evidence hash mismatch',
+            'split': 'explicit train/validation membership', 'fold': 'Invalid training fold',
+            'checkpoint': 'does not identify these exact checkpoints',
+            'exposed': 'was used in recorded training or validation',
+            'duplicate-fold': 'all three folds exactly once'}[kind]
+        with pytest.raises(ValueError, match=message):
+            runtime.load_release_policy(release.policy,root)
     else:
         assert runtime.load_release_policy(release.policy,root)['client_demo_cases'][0]['case_id']=='DEMO'
         contract=json.loads((release.fold0/'mri_review_contract.json').read_text())
         report=runtime.classify_mri_upload(release.bundle.image,case_id='DEMO',protocol_manifest=release.bundle.manifest,contract=contract,strategy='single',policy_path=release.policy)
         assert report['mode']=='client_demo_replay'
         contract['frozen_manifest_sha256']='wrong'
-        with pytest.raises(ValueError):runtime.classify_mri_upload(release.bundle.image,case_id='DEMO',protocol_manifest=release.bundle.manifest,contract=contract,strategy='single')
+        with pytest.raises(ValueError, match='protocol manifest hash differs'):
+            runtime.classify_mri_upload(release.bundle.image,case_id='DEMO',protocol_manifest=release.bundle.manifest,contract=contract,strategy='single')
 
 
 @pytest.mark.parametrize('strategy,cancel,tta', [('single',False,False),('ensemble',False,False),('ensemble',True,True)])
@@ -75,5 +86,7 @@ def test_actual_release_adapter_orchestration_with_synthetic_predictor(release,m
     assert result.provenance['inference_strategy']==strategy
     assert result.provenance['release_selection_pending'] is False
     assert result.provenance['release_policy_sha256']==sha(release.policy)
-    with pytest.raises(ValueError):runtime.MRIReleaseBackend(release.fold0)._load_contract()
-    with pytest.raises(ValueError):runtime.MRIReleaseBackend(release.fold0,policy_path=release.policy,strategy='invalid')._load_contract()
+    with pytest.raises(ValueError, match='requires its recorded release policy'):
+        runtime.MRIReleaseBackend(release.fold0)._load_contract()
+    with pytest.raises(ValueError, match='strategy must be single or ensemble'):
+        runtime.MRIReleaseBackend(release.fold0,policy_path=release.policy,strategy='invalid')._load_contract()

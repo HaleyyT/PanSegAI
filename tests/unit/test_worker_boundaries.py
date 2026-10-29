@@ -166,7 +166,14 @@ def test_ensemble_rehearsal_receipt_and_fail_closed_gates(tmp_path, monkeypatch,
         monkeypatch.setattr(predictor[0],'__init__',init)
     kwargs=dict(bundle_root=tmp_path,input_path=scan,case_id='CASE',protocol_manifest=tmp_path/'manifest.csv',output_root=output,threads=0 if failure=='threads' else 1)
     if failure:
-        with pytest.raises((ValueError,RuntimeError)):check.run_check(**kwargs)
+        error, message = {'threads': (ValueError, 'CPU thread count must be positive'),
+            'version': (RuntimeError, 'Requires nnunetv2==2.8.1'),
+            'membership': (ValueError, 'one verified development case'),
+            'existing': (ValueError, 'Output already exists'),
+            'regions': (ValueError, 'Region-based targets are not supported')}[failure]
+        with pytest.raises(error, match=message):
+            check.run_check(**kwargs)
+        assert not (output/'technical_receipt.json').exists()
     else:
         record=check.run_check(**kwargs)
         assert record['release_approved'] is False and record['accuracy_evaluated'] is False

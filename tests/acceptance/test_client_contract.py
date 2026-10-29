@@ -58,6 +58,18 @@ def test_cpu_model_forward_backward_is_finite_and_shape_preserving():
         assert torch.isfinite(loss)
         loss.backward()
         assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.parameters())
+        before = {name: p.detach().clone() for name, p in model.named_parameters()}
+        gradients = {name: p.grad.detach().clone() for name, p in model.named_parameters()}
+        assert all(torch.count_nonzero(g).item() > 0 for g in gradients.values())
         optimizer.step()
         assert all(torch.isfinite(p).all() for p in model.parameters())
+        for name, parameter in model.named_parameters():
+            # Plain SGD: exact intended update, not merely "still finite".
+            torch.testing.assert_close(parameter, before[name] - 0.01 * gradients[name])
+            assert not torch.equal(parameter, before[name]), f'{name} did not update'
+        with torch.no_grad():
+            updated_loss = torch.nn.functional.cross_entropy(model(image), labels)
+        assert updated_loss.item() < loss.item(), 'This fixed tiny SGD step must reduce its training loss'
+        optimizer.zero_grad(set_to_none=True)
+        assert all(p.grad is None for p in model.parameters())
         assert set(model(image).argmax(1).unique().tolist()) <= {0, 1}
