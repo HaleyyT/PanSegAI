@@ -6,6 +6,7 @@ from pathlib import Path
 
 import nibabel as nib
 import numpy as np
+import pytest
 
 from pansegai.data.mri_independent_qc import (
     GeometryPolicy,
@@ -161,7 +162,7 @@ def test_repository_acceptance_artifacts_cover_382_and_83_when_generated() -> No
     output = root / "reports/data_audit/pansegdata_t2/independent_review"
     summary_path = output / "independent_qc_summary_v1.json"
     if not summary_path.exists():
-        return
+        pytest.skip('Original 382-case independent QC evidence is not distributed in the source-only package')
     summary = json.loads(summary_path.read_text())
     assert summary["total_cases_expected"] == 382
     assert summary["total_cases_reviewed"] == 382

@@ -24,7 +24,8 @@ def required_support_files(root: Path) -> set[str]:
 
 
 def include_source_path(name: str, support: set[str]) -> bool:
-    proof = {'reports/validation/client_model_handover_20261028.json',
+    proof = {'reports/validation/client_qa_20261029.json',
+             'reports/validation/client_model_handover_20261028.json',
              'reports/validation/viewer_layout_20261028.json',
              'reports/validation/software_asset_distribution_20261028.json'}
     if name in support or name in proof:
