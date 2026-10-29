@@ -78,7 +78,7 @@ def test_launcher_writes_real_synthetic_outputs_and_registry(release,tmp_path,mo
     original_run=client.subprocess.run
     monkeypatch.setenv('PANSEGAI_OFFLINE_GUARD_ACTIVE','1')  # Synthetic child simulation; guard itself is tested below.
     def run(command,**kwargs):
-        return SimpleNamespace(returncode=cli_main(command[1:])) if Path(command[0]).name in {'pansegai','pansegai.exe'} else original_run(command,**kwargs)
+        return SimpleNamespace(returncode=cli_main(command[3:])) if command[1:3] == ['-m','pansegai.cli.main'] else original_run(command,**kwargs)
     monkeypatch.setattr(client.subprocess,'run',run)
     out=tmp_path/'results'
     assert client.main(['--config',str(release),'--modality','MRI_T2','--input',str(scan),'--out',str(out)])==0
@@ -131,7 +131,7 @@ def test_existing_conflicting_acquisition_metadata_rejects_before_model(release,
     monkeypatch.setattr(client,'offline_environment',lambda:{})
     monkeypatch.setattr(frozen.FrozenBackend,'predict',lambda *args,**kwargs:pytest.fail('Conflicting modality must not run inference'))
     original_run=client.subprocess.run
-    monkeypatch.setattr(client.subprocess,'run',lambda command,**kwargs:SimpleNamespace(returncode=cli_main(command[1:])) if Path(command[0]).name in {'pansegai','pansegai.exe'} else original_run(command,**kwargs))
+    monkeypatch.setattr(client.subprocess,'run',lambda command,**kwargs:SimpleNamespace(returncode=cli_main(command[3:])) if command[1:3] == ['-m','pansegai.cli.main'] else original_run(command,**kwargs))
     out=tmp_path/'results'
     assert client.main(['--config',str(release),'--modality','MRI_T2','--input',str(scan),'--out',str(out)])==2
     assert 'conflicts' in capsys.readouterr().err

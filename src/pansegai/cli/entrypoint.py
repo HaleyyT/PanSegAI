@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 import sys
+from datetime import datetime, timezone
+from time import perf_counter
 
 from pansegai.cli.local_setup import managed_routes
 
@@ -47,6 +49,7 @@ def enable_offline(root):
 def main(argv=None):
     tokens = list(sys.argv[1:] if argv is None else argv)
     inference = bool(tokens) and (tokens[0] == 'infer' or tokens[0].lower().endswith(('.nii', '.nii.gz')))
+    route = None
     if inference:
         try:
             route = managed_routes()
@@ -57,4 +60,48 @@ def main(argv=None):
             print('error: ' + str(exc), file=sys.stderr)
             return 2
     from pansegai.cli.main import main as cli_main
-    return cli_main(tokens)
+    if route is None:
+        return cli_main(tokens)
+    from pansegai.cli.main import build_parser
+    from pansegai.cli.client import preflight
+    from pansegai.cli import run_records
+    parsed = tokens if tokens[0] == 'infer' else ['infer', '--input', tokens[0], *tokens[1:]]
+    args = build_parser().parse_args(parsed)
+    folder = args.output_dir.expanduser().resolve() if args.output_dir else None
+    try:
+        if folder is None:
+            raise ValueError('The managed client uses --out <new directory> so every run has complete evidence.')
+        if folder.exists() or folder.is_symlink():
+            raise ValueError('Choose a new output folder; previous runs are never overwritten.')
+        # Resolve and validate declarations before any model execution. Never
+        # assume the configured default modality or unstated acquisition units.
+        from pansegai.inference.cli_routing import configure_inference
+        args._provided_options = {t.split('=', 1)[0] for t in parsed if t.startswith('--')}
+        configure_inference(args)
+        run_records.validate_request(args.input,args.modality,args.reference)
+        readiness = preflight(route)
+        started_utc = datetime.now(timezone.utc).isoformat()
+        started = perf_counter()
+        try:
+            code = cli_main(tokens)
+        except KeyboardInterrupt:
+            code = 130
+        metadata = evidence = None
+        output_error = None
+        if code == 0:
+            try:
+                metadata, evidence = run_records.verify_output(folder, run_records.stem(args.input),
+                    readiness['models'][args.modality], args.modality)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                code = 1; output_error = str(exc)
+                print('Client output verification failed: ' + output_error, file=sys.stderr)
+        if folder.is_dir():
+            record = run_records.receipt(code=code, modality=args.modality,
+                input_path=args.input.expanduser().resolve(), started_utc=started_utc,
+                seconds=perf_counter() - started, command=['pansegai', *tokens], readiness=readiness,
+                output_error=output_error, evidence=evidence, interface='direct')
+            run_records.publish(folder, record)
+        return code
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+        print('Client run refused: ' + str(exc), file=sys.stderr)
+        return 2

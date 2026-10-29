@@ -40,6 +40,8 @@ RUNNER = 'src/pansegai/inference/runner.py'
 ACCEPTANCE = 'src/pansegai/evaluation/acceptance.py'
 LOCAL = 'src/pansegai/cli/local_setup.py'
 ENTRY = 'src/pansegai/cli/entrypoint.py'
+RECORDS = 'src/pansegai/cli/run_records.py'
+HANDOVER = 'scripts/client_demo/acceptance.py'
 MUTATIONS = (
     Mutation('sum-not-mean', ENSEMBLE, 'total += array.astype(np.float32) / 3',
              'total += array.astype(np.float32)', 'tests/unit/test_mri_ensemble_check.py::test_probability_mean_is_neither_mask_voting_nor_logit_mean'),
@@ -89,6 +91,13 @@ MUTATIONS = (
              'tests/unit/test_managed_command.py::test_managed_conflicts_are_precise_and_fail_closed'),
     Mutation('omit-managed-route-injection', ENTRY, "*([] if explicit else ['--config', str(route)])", '*[]',
              'tests/unit/test_managed_command.py::test_managed_options_bind_cpu_without_shell_or_extra_user_arguments'),
+    Mutation('allow-wrong-checkpoint-receipt', RECORDS,
+             "metadata.get('backend', {}).get('checkpoint_sha256') != model['checkpoint_final_sha256']", 'False',
+             'tests/unit/test_run_records.py::test_specific_saved_output_corruption_is_not_success'),
+    Mutation('label-failed-run-successful', RECORDS, "'SUCCESS' if code == 0 else 'FAILED'", "'SUCCESS'",
+             'tests/unit/test_run_records.py::test_direct_and_guided_records_share_schema_and_failed_runs_never_succeed'),
+    Mutation('auto-approve-client-handover', HANDOVER, "'full_client_acceptance':False", "'full_client_acceptance':True",
+             'tests/unit/test_handover_acceptance.py::test_one_command_runs_only_declared_scope_and_never_certifies_client'),
 )
 
 

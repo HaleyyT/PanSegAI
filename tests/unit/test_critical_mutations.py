@@ -40,7 +40,7 @@ def test_pytest_failure_type_property_is_required_when_xml_omits_type(tmp_path):
 
 
 def test_all_selected_mutants_are_unique_syntactically_valid_and_test_bound():
-    assert len(mutation.MUTATIONS) == len({m.name for m in mutation.MUTATIONS}) == 21
+    assert len(mutation.MUTATIONS) == len({m.name for m in mutation.MUTATIONS}) == 24
     for m in mutation.MUTATIONS:
         source = (mutation.ROOT / m.module).read_text()
         assert source.count(m.before) == 1, m.name

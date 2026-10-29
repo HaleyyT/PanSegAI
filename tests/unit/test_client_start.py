@@ -53,6 +53,19 @@ def test_unmanaged_venv_is_never_adopted(project):
     assert not calls and (environment / 'keep').read_bytes() == b'user data'
 
 
+def test_acceptance_and_saved_row_replay_need_no_manual_paths(project):
+    root,assets,calls=project
+    assert start.main(['setup'])==0
+    assert start.main(['acceptance','--include-ct','--docker'])==0
+    assert calls[-1][1][1:4]==[str(root/'scripts/client_demo/acceptance.py'),'--assets-dir',str(assets)]
+    assert calls[-1][1][-2:]==['--docker','--include-ct']
+    assert start.main(['replay'])==0
+    assert calls[-1][1][1:4]==[str(root/'scripts/client_demo/replay_validation.py'),'--handover',str(assets/'handover')]
+    assert str(root/'handover-checks') in calls[-1][1][-1]
+    with pytest.raises(SystemExit) as exc:start.main(['test','--checks-only'])
+    assert exc.value.code==2
+
+
 def test_failed_owned_install_can_resume_without_manual_cleanup(project, monkeypatch):
     root, _, _ = project
     def fail(*a, **k): raise subprocess.CalledProcessError(1, ['synthetic pip'])

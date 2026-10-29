@@ -1,7 +1,6 @@
 """CPU-only client launcher for Ansh's existing sealed CT200/MRI100 adapters."""
 from pathlib import Path
 import argparse
-import csv
 import json
 import os
 import subprocess
@@ -11,9 +10,8 @@ from time import perf_counter
 
 from pansegai.inference.cli_routing import _read_object, PROFILE_KEYS
 from pansegai.inference.frozen import is_frozen_bundle, load_binding
-from pansegai.inference.io import load_ct_image, load_mri_image
 from pansegai.inference.backends import _sha256_file
-from pansegai.evaluation.geometry import validate_nifti_geometry
+from pansegai.cli import run_records
 
 
 def preflight(config_path: Path) -> dict:
@@ -86,17 +84,7 @@ def main(argv=None):
             if a.reference is None:
                 value = input('Matching reference mask path (Enter to skip): ').strip().strip('"')
                 if value:a.reference = Path(value)
-        image = (load_ct_image if a.modality == 'CT' else load_mri_image)(a.input)
-        if image.header.get_xyzt_units()[0] != 'mm':
-            raise ValueError('Client inference requires declared millimetre spatial units; acquisition units are not guessed or rewritten.')
-        if a.reference is not None:
-            import numpy as np
-            reference = load_ct_image(a.reference)
-            validate_nifti_geometry(reference, image)
-            allowed = [0,1,2] if a.modality == 'CT' else [0,1]
-            if not np.isin(np.asanyarray(reference.dataobj), allowed).all():raise ValueError('Unsupported reference labels for the selected modality.')
-            units = {volume.header.get_xyzt_units()[0] for volume in [image, reference]} - {'unknown'}
-            if len(units)>1:raise ValueError('Scan/reference spatial units conflict.')
+        run_records.validate_request(a.input,a.modality,a.reference)
         a.input = a.input.expanduser().resolve(); a.out = a.out.expanduser().resolve()
         if a.out.exists():raise ValueError('Choose a new output folder; previous runs are never overwritten.')
         env = offline_environment()
@@ -108,7 +96,10 @@ def main(argv=None):
         declaration = adjacent if adjacent.is_file() else a.out/'modality-declaration.json'
         if declaration != adjacent:
             declaration.write_text(json.dumps({'schema_version':1, 'modality':a.modality, 'input_sha256':_sha256_file(a.input)})+'\n', encoding='utf-8')
-        command = [str(cli), str(a.input), '--out', str(a.out), '--config', str(a.config.expanduser().resolve()), '--input-metadata', str(declaration), '--modality', a.modality, '--device', 'cpu']
+        # The parent already owns this new output folder and records. Invoke the
+        # same CLI parser/engine as the console without recursively starting a
+        # second managed launcher or publishing duplicate run records.
+        command = [sys.executable, '-m', 'pansegai.cli.main', str(a.input), '--out', str(a.out), '--config', str(a.config.expanduser().resolve()), '--input-metadata', str(declaration), '--modality', a.modality, '--device', 'cpu']
         if a.reference is not None:command += ['--reference', str(a.reference.expanduser().resolve())]
         print(f'Selected {a.modality} on CPU. Modality is declared by acquisition metadata/your selection, not identified from image pixels.', flush=True)
         print('Python network connections are blocked. Disconnect Wi-Fi/Ethernet for the physical offline demonstration.', flush=True)
@@ -119,31 +110,17 @@ def main(argv=None):
         except KeyboardInterrupt:
             code = 130
         output_error = None
+        evidence = None
         if code == 0:
             try:
-                from pansegai.evaluation.acceptance import verify_saved_run
-                metadata_path = a.out/(stem+'_pancreas.json')
-                verified = verify_saved_run(metadata_path)
-                metadata = json.loads(metadata_path.read_text(encoding='utf-8'))
-                expected = readiness['models'][a.modality]['checkpoint_final_sha256']
-                if verified['status'] != 'PASS' or metadata.get('resolved_device') != 'cpu' or metadata.get('backend',{}).get('checkpoint_sha256') != expected or metadata.get('network_policy') != 'PYTHON_NETWORK_DENIED':
-                    raise ValueError('Saved run differs from the verified CPU model or native grid.')
-                for name in ['index.html','static-overlays.html','overlay_axial.png','overlay_coronal.png','overlay_sagittal.png']:
-                    if not (a.out/(stem+'_report')/name).is_file():raise ValueError('Expected saved review output is missing: '+name)
+                metadata, evidence = run_records.verify_output(a.out, stem, readiness['models'][a.modality], a.modality)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 output_error = str(exc);code = 1
                 print('Client output verification failed: '+output_error, file=sys.stderr)
-        receipt = {'status':'SUCCESS' if code==0 else 'FAILED', 'exit_code':code, 'modality':a.modality, 'device':'cpu',
-                   'input_sha256':_sha256_file(a.input), 'elapsed_seconds':perf_counter()-started, 'command':command,
-                   'model_preflight':readiness, 'output_verification_error':output_error,
-                   'started_utc':started_utc, 'case_id':stem,
-                   'checkpoint_sha256':readiness['models'][a.modality]['checkpoint_final_sha256'],
-                   'model_freeze_sha256':readiness['models'][a.modality]['model_freeze_sha256'],
-                   'scope':'One requested run; source hash does not prove unseen training exposure.'}
-        (a.out/'run-receipt.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
-        with (a.out/'run_registry.csv').open('x',newline='',encoding='utf-8') as stream:
-            writer=csv.DictWriter(stream,fieldnames=['started_utc','case_id','status','exit_code','modality','device','input_sha256','checkpoint_sha256','model_freeze_sha256','elapsed_seconds'])
-            writer.writeheader();writer.writerow({key:receipt[key] for key in writer.fieldnames})
+        record = run_records.receipt(code=code, modality=a.modality, input_path=a.input,
+            started_utc=started_utc, seconds=perf_counter()-started, command=command,
+            readiness=readiness, output_error=output_error, evidence=evidence, interface='guided' if a.interactive else 'launcher')
+        run_records.publish(a.out, record)
         if code == 0 and a.interactive:
             from pansegai.cli.client_studio import show_result
             show_result(metadata, a.out/(stem+'_report'), receipt)

@@ -184,7 +184,9 @@ def open_terminal(root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', default='run', choices=['setup', 'check', 'run', 'test', 'terminal'])
+    parser.add_argument('action', nargs='?', default='run', choices=['setup', 'check', 'run', 'test', 'terminal', 'acceptance', 'replay'])
+    parser.add_argument('--include-ct', action='store_true', help='With acceptance: include the longer CT CPU rehearsal.')
+    parser.add_argument('--checks-only', action='store_true', help='With acceptance: QA/rejection/table replay only, no fresh inference.')
     parser.add_argument('--shell', action='store_true', help='With setup: also open a ready terminal for pansegai <input> --out <dir>.')
     parser.add_argument('--bundle', type=Path, help='Only needed if more than one local bundle is present.')
     parser.add_argument('--offline', action='store_true', help='Setup only from a compatible supplied cache; never download packages.')
@@ -193,6 +195,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.shell and args.action != 'setup':
         parser.error('--shell is only for setup; use start.py terminal for later command sessions.')
+    if (args.include_ct or args.checks_only) and args.action != 'acceptance':
+        parser.error('--include-ct and --checks-only are only for acceptance.')
     root = ROOT
     manifest = root / 'releases/assets/client-assets-20261028.1.json'
     try:
@@ -204,15 +208,25 @@ def main(argv=None):
         if state.get('phase') != 'READY' or not python.is_file() or state.get('source_fingerprint') != source_fingerprint(root):
             raise ValueError('Setup is incomplete or this software changed. Run start.py setup again; earlier results are preserved.')
         verify_owner(root, state)
+        if args.action == 'replay':
+            output = root/'handover-checks'/('validation-row-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
+            print('Reproducing the original 100-case MRI fold 1 DEVELOPMENT VALIDATION row from saved masks; no fresh inference or held-out scoring.',flush=True)
+            command([python, root/'scripts/client_demo/replay_validation.py','--handover',assets/'handover','--out',output],root)
+            return 0
         if args.action == 'terminal':
             from pansegai.cli.local_setup import managed_routes
             managed_routes(python.parent.parent)
             return open_terminal(root)
-        if args.action == 'test':
+        if args.action in {'test','acceptance'}:
             if not state.get('qa_tools'):
                 raise ValueError('QA tools were not installed. Run start.py setup online without --without-qa first.')
-            command([python, root / 'run_tests.py', '--assets-dir', assets, '--mutations',
-                     *(['--docker'] if args.docker else [])], root)
+            if args.action == 'acceptance':
+                command([python, root/'scripts/client_demo/acceptance.py', '--assets-dir', assets,
+                    *(['--docker'] if args.docker else []), *(['--include-ct'] if args.include_ct else []),
+                    *(['--checks-only'] if args.checks_only else [])], root)
+            else:
+                command([python, root / 'run_tests.py', '--assets-dir', assets, '--mutations',
+                         *(['--docker'] if args.docker else [])], root)
         else:
             if args.action == 'check':
                 verify_assets(assets, manifest)

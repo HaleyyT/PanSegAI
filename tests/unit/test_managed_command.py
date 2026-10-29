@@ -23,6 +23,19 @@ def write(path, value):
     path.write_text(json.dumps(value))
 
 
+def symlink_or_simulate_guard(path, target, monkeypatch):
+    """Windows may forbid creating symlinks without admin/Developer Mode.
+
+    In that case exercise the same guard by simulation, not a skip or a request
+    to change the client's security settings. Actual Windows acceptance is separate.
+    """
+    try:
+        path.symlink_to(target)
+    except (OSError,NotImplementedError):
+        original = Path.is_symlink
+        monkeypatch.setattr(Path,'is_symlink',lambda self: self == path or original(self))
+
+
 @pytest.fixture
 def managed(project):
     root, assets, _ = project
@@ -42,13 +55,13 @@ def test_setup_creates_byte_pinned_binding_and_cwd_cannot_choose_models(managed,
     'binding_root', 'binding_id', 'binding_hash', 'state_schema', 'state_phase', 'state_root', 'state_hash',
     'owner', 'owner_symlink', 'source', 'script_source', 'assets_escape', 'assets_absolute', 'assets_type',
     'route_changed', 'route_symlink', 'record_list', 'record_large', 'record_invalid', 'moved'])
-def test_managed_damage_never_becomes_legacy_ct(managed, tmp_path, problem):
+def test_managed_damage_never_becomes_legacy_ct(managed, tmp_path, problem, monkeypatch):
     root, assets, env = managed
     bp = env / local_setup.BINDING; sp = root / start.STATE; op = env / '.pansegai-owner.json'
     binding = json.loads(bp.read_text()); state = json.loads(sp.read_text())
     expected = 'Managed|managed|Duplicate|JSON|relative|escapes|missing or changed'
     if problem == 'missing_binding': bp.unlink()
-    elif problem == 'binding_symlink': bp.unlink(); bp.symlink_to(sp)
+    elif problem == 'binding_symlink': bp.unlink(); symlink_or_simulate_guard(bp,sp,monkeypatch)
     elif problem.startswith('binding_'):
         key = {'binding_schema': 'schema_version', 'binding_root': 'software_root', 'binding_id': 'environment_id', 'binding_hash': 'manifest_sha256'}[problem]
         binding[key] = True if problem == 'binding_schema' else 'changed'; write(bp, binding)
@@ -57,7 +70,7 @@ def test_managed_damage_never_becomes_legacy_ct(managed, tmp_path, problem):
         state[key] = True if problem == 'state_schema' else 'changed'; write(sp, state)
     elif problem == 'duplicate': bp.write_text('{"schema_version":1,"schema_version":1}')
     elif problem == 'owner': write(op, {'environment_id':'not yours'})
-    elif problem == 'owner_symlink': op.unlink(); op.symlink_to(sp)
+    elif problem == 'owner_symlink': op.unlink(); symlink_or_simulate_guard(op,sp,monkeypatch)
     elif problem == 'source': (root / 'setup.py').write_text('changed software')
     elif problem == 'script_source':
         p = root / 'scripts/client_demo/changed.py'; p.parent.mkdir(parents=True); p.write_text('changed setup code')
@@ -65,7 +78,7 @@ def test_managed_damage_never_becomes_legacy_ct(managed, tmp_path, problem):
         state['assets'] = {'assets_escape':'../outside','assets_absolute':str(assets),'assets_type':None}[problem]; write(sp, state)
     elif problem == 'route_changed': (assets / 'handover/routes.json').write_text('[]')
     elif problem == 'route_symlink':
-        p = assets / 'handover/routes.json'; p.unlink(); p.symlink_to(sp)
+        p = assets / 'handover/routes.json'; p.unlink(); symlink_or_simulate_guard(p,sp,monkeypatch)
     elif problem == 'record_list': write(bp, [])
     elif problem == 'record_large': bp.write_text('x' * 65537)
     elif problem == 'record_invalid': bp.write_text('{')
@@ -116,6 +129,7 @@ def test_matching_environment_config_is_not_an_override(tmp_path):
 @pytest.mark.parametrize('modality', ['CT','MRI_T2'])
 def test_exact_command_uses_frozen_route_and_preserves_native_grid(release, tmp_path, monkeypatch, capsys, modality):
     monkeypatch.delenv('PANSEGAI_ROUTES_CONFIG', raising=False)
+    monkeypatch.setenv('PANSEGAI_OFFLINE_GUARD_ACTIVE', '1')  # Synthetic child; real guard has separate subprocess checks.
     monkeypatch.setattr(entrypoint, 'managed_routes', lambda: release)
     offline = []; monkeypatch.setattr(entrypoint,'enable_offline', lambda root: offline.append(root))
     scan = tmp_path / 'a scan.nii.gz'
@@ -126,7 +140,8 @@ def test_exact_command_uses_frozen_route_and_preserves_native_grid(release, tmp_
     def predict(self, image, *, device):
         contract,_,_ = frozen.load_binding(self.bundle_root)
         calls.append((contract['modality'], contract['fold'],device))
-        return BackendResult(nib.Nifti1Image((data>60).astype(np.uint8),image.affine,image.header), {}, frozenset({0,1}))
+        return BackendResult(nib.Nifti1Image((data>60).astype(np.uint8),image.affine,image.header),
+            {'checkpoint_sha256':contract['checkpoint_final_sha256']}, frozenset({0,1}))
     monkeypatch.setattr(frozen.FrozenBackend,'predict',predict)
     out = tmp_path / 'new output'
     assert entrypoint.main([str(scan),'--out',str(out)]) == 0
@@ -141,6 +156,15 @@ def test_exact_command_uses_frozen_route_and_preserves_native_grid(release, tmp_
     assert record['modality_declaration']['sequence_authenticity_verified'] is False
     assert record['prediction_measurements']['prediction_volume_ml'] == pytest.approx(np.count_nonzero(data>60)*.8*1.2*2/1000)
     assert (out / 'a scan_report/index.html').is_file()
+    receipt = json.loads((out / 'run-receipt.json').read_text())
+    assert receipt['schema_version'] == 1 and receipt['status'] == 'SUCCESS' and receipt['interface'] == 'direct'
+    assert receipt['evidence']['mask_sha256'] == record['output']['sha256']
+    import csv
+    with (out / 'run_registry.csv').open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 1 and rows[0]['checkpoint_sha256'] == receipt['checkpoint_sha256']
+    assert entrypoint.main([str(scan),'--out',str(out)]) == 2
+    assert len(calls) == 1 and json.loads((out / 'run-receipt.json').read_text()) == receipt
     assert 'Runtime through mask/metadata:' in capsys.readouterr().out
 
 
@@ -150,7 +174,7 @@ def test_exact_command_never_predicts_on_unsafe_inputs(release,tmp_path,monkeypa
     monkeypatch.setattr(entrypoint,'managed_routes',lambda:release)
     monkeypatch.setattr(entrypoint,'enable_offline',lambda root:None)
     monkeypatch.setattr(frozen.FrozenBackend,'predict',lambda *a,**k:pytest.fail('Unsafe command reached predictor'))
-    scan = tmp_path / 'scan.nii.gz'; nib.save(nib.Nifti1Image(np.ones((3,4,5)),np.eye(4)),scan)
+    scan = tmp_path / 'scan.nii.gz'; image=nib.Nifti1Image(np.arange(60,dtype=np.float32).reshape(3,4,5),np.eye(4));image.header.set_xyzt_units('mm');nib.save(image,scan)
     record = {'schema_version':1,'modality':'MRI_T2','input_sha256':hashlib.sha256(scan.read_bytes()).hexdigest()}
     reason = {'missing_metadata':'Modality is uncertain','wrong_hash':'SHA-256 does not match',
               'unsupported':'Input metadata requires','recipe':'conflicts','model_changed':'missing or changed'}[failure]
@@ -168,6 +192,34 @@ def test_binding_error_returns_clear_status_without_importing_predictor(monkeypa
     monkeypatch.setattr(entrypoint,'managed_routes',fail)
     assert entrypoint.main(['scan.nii','--out','unused']) == 2
     assert 'error: Managed setup is incomplete' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('cancel',[False,True])
+def test_direct_false_success_and_cancellation_are_failed_records(release,tmp_path,monkeypatch,cancel):
+    import pansegai.cli.main as cli
+    monkeypatch.delenv('PANSEGAI_ROUTES_CONFIG',raising=False)
+    monkeypatch.setattr(entrypoint,'managed_routes',lambda:release)
+    monkeypatch.setattr(entrypoint,'enable_offline',lambda root:None)
+    scan=tmp_path/'scan.nii.gz';image=nib.Nifti1Image(np.arange(60,dtype=np.float32).reshape(3,4,5),np.eye(4));image.header.set_xyzt_units('mm');nib.save(image,scan)
+    write(tmp_path/'scan.json',{'schema_version':1,'modality':'MRI_T2','input_sha256':hashlib.sha256(scan.read_bytes()).hexdigest()})
+    out=tmp_path/'failed'
+    def incomplete(argv):
+        out.mkdir()
+        if cancel:raise KeyboardInterrupt
+        return 0
+    monkeypatch.setattr(cli,'main',incomplete)
+    assert entrypoint.main([str(scan),'--out',str(out)])==(130 if cancel else 1)
+    record=json.loads((out/'run-receipt.json').read_text())
+    assert record['status']=='FAILED' and record['exit_code']==(130 if cancel else 1)
+    assert not list(out.glob('*pancreas.nii.gz'))
+
+
+def test_managed_mask_only_output_does_not_bypass_evidence(release,tmp_path,monkeypatch,capsys):
+    monkeypatch.delenv('PANSEGAI_ROUTES_CONFIG',raising=False)
+    monkeypatch.setattr(entrypoint,'managed_routes',lambda:release)
+    monkeypatch.setattr(entrypoint,'enable_offline',lambda root:None)
+    assert entrypoint.main(['scan.nii.gz','--output',str(tmp_path/'mask.nii.gz')])==2
+    assert 'managed client uses --out' in capsys.readouterr().err and not (tmp_path/'mask.nii.gz').exists()
 
 
 def test_help_and_unmanaged_commands_keep_original_interface(monkeypatch):

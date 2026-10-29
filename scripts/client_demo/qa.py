@@ -60,7 +60,7 @@ def main(argv=None):
     parser.add_argument('--saved-run', type=Path, help='Optional real inference metadata for saved-run acceptance.')
     parser.add_argument('--max-runtime-seconds', type=float, help='Prospectively chosen acceptance budget for saved-run.')
     parser.add_argument('--docker', action='store_true', help='Also build/run the source-only CPU container (may download public dependencies).')
-    parser.add_argument('--mutations', action='store_true', help='Also verify tests detect 21 selected defects in disposable source copies; no extra dependencies.')
+    parser.add_argument('--mutations', action='store_true', help='Also verify tests detect 24 selected defects in disposable source copies; no extra dependencies.')
     parser.add_argument('--strict', action='store_true', help='Exit nonzero for skips or any unevaluated optional gate.')
     parser.add_argument('--minimum-coverage', type=float, default=90.0, help='Combined line/branch coverage gate; default 90, not a clinical metric.')
     parser.add_argument('--timeout', type=int, default=1800, help='Maximum seconds per stage.')
@@ -103,6 +103,7 @@ def main(argv=None):
         '-m', 'not gpu and not slow', '--strict-markers', '--strict-config',
         '--cov=pansegai', '--cov=scripts.client_demo.bundle_setup', '--cov=scripts.client_demo.client_start',
         '--cov=scripts.client_demo.docker_build', '--cov=scripts.client_demo.setup_client',
+        '--cov=scripts.client_demo.acceptance',
         '--cov-branch', f'--cov-fail-under={args.minimum_coverage}',
         '--cov-report=term-missing', f'--cov-report=html:{output / "coverage"}',
         f'--cov-report=json:{output / "coverage.json"}',
