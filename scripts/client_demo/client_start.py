@@ -184,7 +184,7 @@ def open_terminal(root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', default='run', choices=['setup', 'check', 'run', 'test', 'terminal', 'acceptance', 'replay'])
+    parser.add_argument('action', nargs='?', default='run', choices=['setup', 'check', 'run', 'test', 'terminal', 'acceptance', 'replay', 'collect-windows'])
     parser.add_argument('--include-ct', action='store_true', help='With acceptance: include the longer CT CPU rehearsal.')
     parser.add_argument('--checks-only', action='store_true', help='With acceptance: QA/rejection/table replay only, no fresh inference.')
     parser.add_argument('--shell', action='store_true', help='With setup: also open a ready terminal for pansegai <input> --out <dir>.')
@@ -208,6 +208,9 @@ def main(argv=None):
         if state.get('phase') != 'READY' or not python.is_file() or state.get('source_fingerprint') != source_fingerprint(root):
             raise ValueError('Setup is incomplete or this software changed. Run start.py setup again; earlier results are preserved.')
         verify_owner(root, state)
+        if args.action == 'collect-windows':
+            command([python, '-m', 'pansegai.cli.windows_evidence', '--root', root], root)
+            return 0
         if args.action == 'replay':
             output = root/'handover-checks'/('validation-row-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
             print('Reproducing the original 100-case MRI fold 1 DEVELOPMENT VALIDATION row from saved masks; no fresh inference or held-out scoring.',flush=True)

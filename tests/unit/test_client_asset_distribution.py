@@ -73,6 +73,10 @@ def test_curated_package_retains_pinned_regression_support_and_recording_guide()
     assert 'notebooks/05-02_ct_resolution_robustness_fold2_v1.ipynb' in support
     assert all(package.include_source_path(name, support) for name in support)
     assert package.include_source_path('docs/recording/COMMANDS.txt', support)
+    for name in ['docs/deployment/client/windows_teammate_test.md','WINDOWS_TEST_NOTES.txt','src/pansegai/cli/windows_evidence.py']:
+        assert (ROOT/name).is_file() and package.include_source_path(name,support)
+    for filename in ['README.md','CLIENT_START_HERE.md','docs/deployment/client/windows.md']:
+        assert 'windows_teammate_test.md' in (ROOT/filename).read_text()
     assert not package.include_source_path('reports/unrelated-large-archive.json', support)
 
 

@@ -62,6 +62,8 @@ def test_acceptance_and_saved_row_replay_need_no_manual_paths(project):
     assert start.main(['replay'])==0
     assert calls[-1][1][1:4]==[str(root/'scripts/client_demo/replay_validation.py'),'--handover',str(assets/'handover')]
     assert str(root/'handover-checks') in calls[-1][1][-1]
+    assert start.main(['collect-windows'])==0
+    assert calls[-1][1][1:]==['-m','pansegai.cli.windows_evidence','--root',str(root)]
     with pytest.raises(SystemExit) as exc:start.main(['test','--checks-only'])
     assert exc.value.code==2
 

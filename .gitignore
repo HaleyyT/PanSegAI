@@ -29,6 +29,9 @@ env/
 coverage.xml
 htmlcov/
 qa-results/
+handover-checks/
+windows-test-returns/
+WINDOWS_TEST_EXIT_CODES.txt
 .pansegai-*.json
 .pansegai-*.tmp
 .pansegai-setup.lock
