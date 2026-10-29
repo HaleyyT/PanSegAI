@@ -40,6 +40,10 @@ def command(argv, root, *, offline=False):
     env.pop('PYTHONPATH', None)
     env.pop('PANSEGAI_ROUTES_CONFIG', None)
     env.pop('PANSEGAI_OFFLINE', None)
+    if not env.get('MPLCONFIGDIR'):
+        cache = root / '.cache/matplotlib'
+        cache.mkdir(parents=True, exist_ok=True)
+        env['MPLCONFIGDIR'] = str(cache)
     if offline:
         env.update(PANSEGAI_OFFLINE='1', CUDA_VISIBLE_DEVICES='',
                    PYTHONPATH=str(root / 'src/pansegai/runtime_offline'))

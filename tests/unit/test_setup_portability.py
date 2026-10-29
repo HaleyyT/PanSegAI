@@ -11,12 +11,14 @@ from scripts.client_demo import setup_client as setup
 
 @pytest.mark.parametrize('platform', ['win32', 'darwin', 'linux'])
 def test_package_index_selection_and_safe_child_environment(tmp_path, monkeypatch, platform):
+    monkeypatch.delenv('MPLCONFIGDIR', raising=False)
     calls = []
     monkeypatch.setattr(setup.sys, 'platform', platform)
     monkeypatch.setenv('PANSEGAI_OFFLINE', '1')
     monkeypatch.setenv('PYTHONPATH', 'old-offline-hook')
     def run(command, **kw):
         assert 'PANSEGAI_OFFLINE' not in kw['env'] and 'PYTHONPATH' not in kw['env']
+        assert kw['env']['MPLCONFIGDIR'] == str(tmp_path/'.cache/matplotlib')
         assert kw.get('check') is True
         calls.append(command)
     monkeypatch.setattr(setup.subprocess, 'run', run)

@@ -145,6 +145,7 @@ def test_windows_arm_and_32_bit_python_reject_before_extraction(project, monkeyp
 
 @pytest.mark.parametrize('offline', [False, True])
 def test_child_command_uses_argument_list_and_clears_stale_environment(tmp_path, monkeypatch, offline):
+    monkeypatch.delenv('MPLCONFIGDIR', raising=False)
     monkeypatch.setenv('PYTHONPATH', 'stale path')
     monkeypatch.setenv('PANSEGAI_OFFLINE', 'old')
     monkeypatch.setenv('PANSEGAI_ROUTES_CONFIG', 'old config')
@@ -155,6 +156,8 @@ def test_child_command_uses_argument_list_and_clears_stale_environment(tmp_path,
     assert argv == ['python with spaces', '--config', str(tmp_path/'path with spaces.json')]
     assert kw['cwd'] == tmp_path and kw['check'] is True and 'shell' not in kw
     assert 'PANSEGAI_ROUTES_CONFIG' not in kw['env']
+    assert kw['env']['MPLCONFIGDIR'] == str(tmp_path/'.cache/matplotlib')
+    assert (tmp_path/'.cache/matplotlib').is_dir()
     if offline:
         assert kw['env']['PANSEGAI_OFFLINE'] == '1' and kw['env']['CUDA_VISIBLE_DEVICES'] == ''
         assert kw['env']['PYTHONPATH'] == str(tmp_path/'src/pansegai/runtime_offline')

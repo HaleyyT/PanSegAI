@@ -20,6 +20,10 @@ def install_packages(root, python, wheelhouse=None, comparators=False):
     environment = os.environ.copy()
     for name in ('PYTHONPATH', 'PANSEGAI_OFFLINE', 'PANSEGAI_ROUTES_CONFIG'):
         environment.pop(name, None)
+    if not environment.get('MPLCONFIGDIR'):
+        cache = root / '.cache/matplotlib'
+        cache.mkdir(parents=True, exist_ok=True)
+        environment['MPLCONFIGDIR'] = str(cache)
     def pip(*args):
         subprocess.run([str(python), '-m', 'pip', *map(str, args)], check=True, cwd=root, env=environment)
     location = ['--no-index', '--find-links', str(wheelhouse.resolve())] if wheelhouse else []
