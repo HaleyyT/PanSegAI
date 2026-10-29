@@ -28,7 +28,8 @@ def console_for(file=None, no_color=False, **kwargs):
                    highlight=False, **kwargs)
 
 
-def banner():
+def banner(model_label="Legacy CT · Fold 02"):
+    from pansegai import __version__
     mascot = Text()
     for line, style in [
         ('    ╭────╮   ╭───────╮\n', 'accent'),
@@ -42,9 +43,9 @@ def banner():
     grid.add_column(no_wrap=True)
     grid.add_column(ratio=1)
     grid.add_row(mascot, Text.assemble(('P A N S E G A I\n','bold #5de4df'),
-        ('TERMINAL STUDIO  /  0.3.1\n\n','muted'),
+        (f'TERMINAL STUDIO  /  {__version__}\n\n','muted'),
         ('A little curiosity.\nA whole new perspective.','bold #eef2ff')))
-    return Panel(Group(grid, Text('\nWhole-pancreas segmentation  ·  Fold 02  ·  Research use only',style='muted')),
+    return Panel(Group(grid, Text(f'\nWhole-pancreas segmentation  ·  {model_label}  ·  Research use only',style='muted')),
                  border_style='accent',style=BACKGROUND,padding=(1,2),title='[violet]✦  PIP / YOUR IMAGING COMPANION[/violet]',width=86)
 
 
@@ -61,7 +62,8 @@ class Terminal:
             self.console.print(banner())
             self.console.print('  ↑ ↓ choose   enter select   tab complete paths   ctrl+c cancel\n',style='muted')
         else:
-            self.line('PANSEGAI / TERMINAL STUDIO 0.3.1 | Whole-pancreas segmentation | Fold 2')
+            from pansegai import __version__
+            self.line(f'PANSEGAI / TERMINAL STUDIO {__version__} | Legacy CT · Fold 2')
 
     @contextmanager
     def stage(self, number, label):

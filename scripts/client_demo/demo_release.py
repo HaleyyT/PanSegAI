@@ -13,7 +13,7 @@ import sys
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['setup', 'check', 'mri', 'ct', 'reject', 'score', 'replay', 'replay-ensemble', 'verify-case'])
+    parser.add_argument('action', choices=['setup', 'check', 'studio', 'mri', 'ct', 'reject', 'score', 'replay', 'replay-ensemble', 'verify-case'])
     parser.add_argument('--release', '--assets-dir', dest='release', type=Path, default=Path(__file__).resolve().parent, help='Private asset folder containing handover/, demo materials and the wheel cache.')
     parser.add_argument('--source', type=Path, help='Current software checkout; auto-detected when run from scripts/client_demo/.')
     parser.add_argument('--python', type=Path, help='An already verified client environment; normally auto-detected.')
@@ -28,7 +28,9 @@ def main(argv=None):
     if not (root / 'handover').is_dir() or not (source / 'pyproject.toml').is_file():
         parser.error('Choose the private asset folder with --assets-dir and the current software checkout with --source. The legacy combined source/ and handover/ layout also works.')
     python = args.python or source / '.venv-client' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-    python = python.expanduser().resolve()
+    # Resolving the venv's python symlink selects the base interpreter and loses
+    # its installed packages. Keep the virtual-environment invocation path.
+    python = python.expanduser().absolute()
     cli = python.with_name('pansegai.exe' if os.name == 'nt' else 'pansegai')
     env = os.environ.copy()
     env.update(PANSEGAI_OFFLINE='1', PANSEGAI_ROUTES_CONFIG=str(root / 'handover/routes.json'),
@@ -45,6 +47,9 @@ def main(argv=None):
     elif args.action == 'check':
         command = [str(python), str(source / 'scripts/client_demo/verify_models.py'), '--handover',
                    str(root / 'handover'), '--comparators']
+    elif args.action == 'studio':
+        command = [str(python), '-m', 'pansegai.cli.main', 'client-studio',
+                   '--config', str(root / 'handover/routes.json')]
     else:
         if args.out is None:
             parser.error('Choose a new --out path; existing results are preserved.')

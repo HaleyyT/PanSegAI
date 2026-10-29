@@ -48,6 +48,8 @@ def offline_environment() -> dict:
     import pansegai.runtime_offline as offline
     env = os.environ.copy()
     env.update(PANSEGAI_OFFLINE='1', PYTHONUTF8='1', PYTHONIOENCODING='utf-8', CUDA_VISIBLE_DEVICES='', nnUNet_compile='false')
+    for key,value in [('OMP_NUM_THREADS','2'),('MKL_NUM_THREADS','2'),('PYTHONUNBUFFERED','1')]:
+        env.setdefault(key,value)
     env['PYTHONPATH'] = str(Path(offline.__file__).parent) + os.pathsep + env.get('PYTHONPATH', '')
     probe = subprocess.run([sys.executable, '-c', "import os,socket; assert os.environ.get('PANSEGAI_OFFLINE_GUARD_ACTIVE')=='1'; socket.create_connection(('127.0.0.1',9))"], env=env, capture_output=True, text=True)
     if probe.returncode == 0 or 'Python network access is disabled' not in probe.stderr:
@@ -58,6 +60,7 @@ def offline_environment() -> dict:
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--config', type=Path, default=Path('handover/routes.json'))
+    p.add_argument('--interactive', action='store_true', help='Open the current sealed CT/MRI Terminal Studio menu.')
     p.add_argument('--check', action='store_true', help='Verify both sealed models and CPU package profile without inference.')
     p.add_argument('--modality', choices=['CT', 'MRI_T2'])
     p.add_argument('--input', type=Path)
@@ -68,6 +71,9 @@ def main(argv=None):
         readiness = preflight(a.config)
         if a.check:
             print(json.dumps(readiness, indent=2)); return 0
+        if a.interactive:
+            from pansegai.cli.client_studio import collect_run
+            collect_run(a, readiness)
         if not all([a.modality, a.input, a.out]):
             if not sys.stdin.isatty():
                 raise ValueError('Supply --modality CT or MRI_T2, --input and --out for a noninteractive run.')
@@ -138,7 +144,12 @@ def main(argv=None):
         with (a.out/'run_registry.csv').open('x',newline='',encoding='utf-8') as stream:
             writer=csv.DictWriter(stream,fieldnames=['started_utc','case_id','status','exit_code','modality','device','input_sha256','checkpoint_sha256','model_freeze_sha256','elapsed_seconds'])
             writer.writeheader();writer.writerow({key:receipt[key] for key in writer.fieldnames})
+        if code == 0 and a.interactive:
+            from pansegai.cli.client_studio import show_result
+            show_result(metadata, a.out/(stem+'_report'), receipt)
         return code
+    except KeyboardInterrupt:
+        print('Client run cancelled.', file=sys.stderr); return 130
     except (OSError, ValueError, RuntimeError) as exc:
         print(f'Client run refused: {exc}', file=sys.stderr); return 2
 

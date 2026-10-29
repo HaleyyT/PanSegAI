@@ -226,10 +226,12 @@ def pair_archive_members(names: Iterable[str]) -> tuple[dict[str, dict[str, str]
         elif "/labelstr/" in normalized:
             masks[identifier].append(name)
     all_ids = sorted(set(images) | set(masks))
-    duplicates = sorted(identifier for identifier in all_ids if len(images[identifier]) != 1 or len(masks[identifier]) != 1)
+    # Missing-pair diagnostics must not create empty defaultdict entries: doing
+    # so erased the missing-image/mask set differences below.
+    duplicates = sorted(identifier for identifier in all_ids if len(images.get(identifier, [])) != 1 or len(masks.get(identifier, [])) != 1)
     pairs = {
         identifier: {"image_member": images[identifier][0], "mask_member": masks[identifier][0]}
-        for identifier in all_ids if len(images[identifier]) == 1 and len(masks[identifier]) == 1
+        for identifier in all_ids if len(images.get(identifier, [])) == 1 and len(masks.get(identifier, [])) == 1
     }
     diagnostics = {
         "image_count": sum(len(value) for value in images.values()),

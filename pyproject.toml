@@ -54,6 +54,11 @@ testpaths = ["tests"]
 pythonpath = [".", "src"]
 addopts = "-ra"
 markers = [
+    "unit: isolated component checks (tests/unit)",
+    "integration: multiple real components or IO boundaries",
+    "regression: previously observed failure contracts",
+    "acceptance: synthetic client-facing acceptance contracts, not clinical approval",
+    "ml_smoke: tiny synthetic CPU model execution, not trained-model accuracy",
     "gpu: requires GPU hardware or GPU-specific dependencies",
     "slow: takes substantially longer than the normal test suite",
 ]

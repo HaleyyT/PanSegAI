@@ -6,6 +6,13 @@ import subprocess
 import pytest
 
 
+def pytest_collection_modifyitems(items):
+    # Existing files retain their history; expose a selectable unit category.
+    for item in items:
+        if 'unit' in Path(str(item.path)).parts:
+            item.add_marker(pytest.mark.unit)
+
+
 @pytest.fixture
 def make_directory_alias(tmp_path):
     aliases = []
