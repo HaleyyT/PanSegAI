@@ -54,8 +54,8 @@ def map_reference_labels(
     writes an ephemeral ``2→1`` view while the multiclass experiment writes an
     identical ``0/1/2`` view.
     """
-    image = nib.load(str(image_path.expanduser().resolve()))
-    reference = nib.load(str(reference_path.expanduser().resolve()))
+    image = nib.load(str(image_path.expanduser().resolve()), mmap=False)
+    reference = nib.load(str(reference_path.expanduser().resolve()), mmap=False)
     validate_nifti_geometry(reference, image)
     source = np.asanyarray(reference.dataobj)
     mapping = {int(source_label): int(target_label) for source_label, target_label in target_mapping.items()}

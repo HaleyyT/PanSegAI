@@ -16,7 +16,7 @@ import ct_sampling_timing_runtime as runtime
 import build_ct_sampling_timing_notebook as builder
 
 
-def test_baseline_preflight_keeps_readonly_inputs_unchanged(tmp_path, monkeypatch):
+def test_baseline_preflight_keeps_readonly_inputs_unchanged(tmp_path, monkeypatch, make_directory_alias):
     """Exercise real NIfTI/confusion verification with Kaggle-like immutable input."""
     import nibabel as nib
     helper = runtime.integrity
@@ -60,7 +60,7 @@ def test_baseline_preflight_keeps_readonly_inputs_unchanged(tmp_path, monkeypatc
         with pytest.raises(ValueError, match="outside the input root"):
             runtime.sampling.baseline_preflight(inputs, 2, refs.parent, {"val": ["case"]}, True, unsafe)
     # Symlinks cannot disguise an input path as a writable destination.
-    (output / "input_link").symlink_to(inputs, target_is_directory=True)
+    make_directory_alias(output / "input_link", inputs)
     with pytest.raises(ValueError, match="outside the input root"):
         runtime.sampling.baseline_preflight(inputs, 2, refs.parent, {"val": ["case"]}, True,
                                             output / "input_link" / "metrics.csv")

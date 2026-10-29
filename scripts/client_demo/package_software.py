@@ -8,6 +8,32 @@ import tomllib
 import zipfile
 
 
+def required_support_files(root: Path) -> set[str]:
+    """Keep the published regression suite's small, authentic source evidence."""
+    manifest = json.loads((root / 'tests/release_support_manifest.json').read_text(encoding='utf-8'))
+    files = manifest.get('files')
+    if not isinstance(files, dict) or not files:
+        raise ValueError('Missing release test-support manifest.')
+    for name, expected in files.items():
+        path = (root / name).resolve()
+        if not path.is_relative_to(root.resolve()) or path.suffix not in {'.md', '.csv', '.json', '.ipynb'}:
+            raise ValueError('Unsafe test-support artifact: ' + name)
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError('Missing or changed test-support artifact: ' + name)
+    return set(files)
+
+
+def include_source_path(name: str, support: set[str]) -> bool:
+    proof = {'reports/validation/client_model_handover_20261028.json',
+             'reports/validation/viewer_layout_20261028.json',
+             'reports/validation/software_asset_distribution_20261028.json'}
+    if name in support or name in proof:
+        return True
+    if name.startswith(('analysis/', 'notebooks/', 'reports/')):
+        return False
+    return not name.startswith('docs/') or name.startswith(('docs/deployment/', 'docs/recording/'))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -24,14 +50,11 @@ def main():
     asset = json.loads(pin.read_text())
     prefix = f'pansegai-software-{version}/'
     source = []
+    support = required_support_files(root)
     for name in subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split('\0'):
         if not name:
             continue
-        # Runtime code is independent of archived research reports and lecture material.
-        proof = {'reports/validation/client_model_handover_20261028.json', 'reports/validation/viewer_layout_20261028.json', 'reports/validation/software_asset_distribution_20261028.json'}
-        if name.startswith(('analysis/', 'notebooks/', 'reports/')) and name not in proof:
-            continue
-        if name.startswith('docs/') and not name.startswith('docs/deployment/'):
+        if not include_source_path(name, support):
             continue
         if name.endswith(('.pth', '.ckpt', '.pt', '.onnx')):
             parser.error('Model bytes must not enter a software release: ' + name)

@@ -24,7 +24,9 @@ def load_nifti_image(path: Path) -> nib.Nifti1Image | nib.Nifti2Image:
         raise ValueError(f"Input file does not exist or is not a file: {path}")
 
     try:
-        image = nib.load(path)
+        # Rejected uploads must be removable on Windows even while an error
+        # traceback retains the validation frame. A memmap holds the file open.
+        image = nib.load(path, mmap=False)
 
     except Exception as exc:
         raise ValueError(f"Could not read input image: {path}: {exc}") from exc

@@ -137,7 +137,7 @@ def test_builder_preserves_exact_pilot_json_and_all_scientific_modules(tmp_path)
     execute = code[-1]
     assert 'ct_sampling_budget_amendment.py' in execute
     assert '--budget-amendment' in execute
-    assert 'approval_path.write_text(TIMING_APPROVAL_JSON)' in execute
+    assert 'approval_path.write_text(TIMING_APPROVAL_JSON, encoding="utf-8", newline="")' in execute
     assert admission["approved_budget_seconds"] == 39600
     for s in code:
         compile(s, "amended-full-notebook", "exec")
@@ -148,16 +148,20 @@ def test_full_failure_restores_budget_validator_and_cancels_alarm(tmp_path, monk
     args = SimpleNamespace(mode="FULL", fold=2, arm="SAMPLING", seed=20261008,
                            approval=path, notebook_setup_seconds=50, output_created=False)
     monkeypatch.setattr(budget.runtime, "run", lambda args: (_ for _ in ()).throw(RuntimeError("synthetic")))
-    old_alarm, old_term = signal.getsignal(signal.SIGALRM), signal.getsignal(signal.SIGTERM)
-    try:
-        with pytest.raises(RuntimeError, match="synthetic"):
-            budget.run_full(args, a)
-        assert budget.runtime.TOTAL_BUDGET_SECONDS == 36000
-        assert budget.runtime.validate_approval is budget.ORIGINAL_VALIDATE
-        assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
-    finally:
-        signal.signal(signal.SIGALRM, old_alarm)
-        signal.signal(signal.SIGTERM, old_term)
+    # This unit test verifies orchestration; no real process alarm is needed.
+    # SIGALRM is absent on Windows. Keep the POSIX worker itself unchanged.
+    handlers, timers = {}, []
+    fake_signals = SimpleNamespace(SIGTERM=15, SIGALRM=14, ITIMER_REAL=0,
+        signal=lambda number, handler: handlers.update({number: handler}),
+        setitimer=lambda kind, seconds: timers.append((kind, seconds)))
+    monkeypatch.setattr(budget, 'signal', fake_signals)
+    with pytest.raises(RuntimeError, match="synthetic"):
+        budget.run_full(args, a)
+    assert budget.runtime.TOTAL_BUDGET_SECONDS == 36000
+    assert budget.runtime.validate_approval is budget.ORIGINAL_VALIDATE
+    assert set(handlers) == {fake_signals.SIGTERM, fake_signals.SIGALRM}
+    assert timers == [(fake_signals.ITIMER_REAL, budget.APPROVED_BUDGET - args.notebook_setup_seconds),
+                      (fake_signals.ITIMER_REAL, 0)]
 
 
 def test_quota_requires_both_jobs_and_margin():

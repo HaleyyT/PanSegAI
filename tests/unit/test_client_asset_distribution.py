@@ -26,12 +26,12 @@ def test_asset_pin_detects_modified_bytes_and_missing_files(tmp_path):
     with pytest.raises(ValueError, match='Missing or changed'): verify(tmp_path, manifest)
 
 
-def test_asset_pin_rejects_traversal_and_symlink_escape(tmp_path):
+def test_asset_pin_rejects_traversal_and_symlink_escape(tmp_path, make_directory_alias):
     verify = module('verify_assets').verify_assets
-    outside = tmp_path / 'outside'; outside.write_bytes(b'x')
-    root = tmp_path / 'assets'; root.mkdir(); (root / 'escape').symlink_to(outside)
+    outside = tmp_path / 'outside'; outside.mkdir(); (outside / 'checkpoint.bin').write_bytes(b'x')
+    root = tmp_path / 'assets'; root.mkdir(); make_directory_alias(root / 'escape', outside)
     manifest = tmp_path / 'pin.json'
-    for name in ['../outside', 'escape']:
+    for name in ['../outside/checkpoint.bin', 'escape/checkpoint.bin']:
         manifest.write_text(json.dumps({'schema_version': 1, 'asset_version': 'fixture', 'files': {name: {'bytes': 1, 'sha256': hashlib.sha256(b'x').hexdigest()}}}))
         with pytest.raises(ValueError, match='Unsafe|escapes'): verify(root, manifest)
 
@@ -64,3 +64,26 @@ def test_separate_source_must_exist_before_any_subprocess(tmp_path, monkeypatch)
     with pytest.raises(SystemExit) as exc:
         demo.main(['check', '--assets-dir', str(tmp_path), '--source', str(tmp_path / 'missing')])
     assert exc.value.code == 2
+
+
+def test_curated_package_retains_pinned_regression_support_and_recording_guide():
+    package = module('package_software')
+    support = package.required_support_files(ROOT)
+    assert 'reports/data_audit/msd_task07/case_metadata.csv' in support
+    assert 'notebooks/05-02_ct_resolution_robustness_fold2_v1.ipynb' in support
+    assert all(package.include_source_path(name, support) for name in support)
+    assert package.include_source_path('docs/recording/COMMANDS.txt', support)
+    assert not package.include_source_path('reports/unrelated-large-archive.json', support)
+
+
+def test_curated_package_refuses_changed_support_bytes(tmp_path):
+    package = module('package_software')
+    artifact = tmp_path / 'reports' / 'fixture.json'
+    artifact.parent.mkdir(); artifact.write_bytes(b'original')
+    manifest = tmp_path / 'tests' / 'release_support_manifest.json'
+    manifest.parent.mkdir()
+    manifest.write_text(json.dumps({'files': {'reports/fixture.json': hashlib.sha256(b'original').hexdigest()}}))
+    assert package.required_support_files(tmp_path) == {'reports/fixture.json'}
+    artifact.write_bytes(b'changed')
+    with pytest.raises(ValueError, match='changed test-support'):
+        package.required_support_files(tmp_path)

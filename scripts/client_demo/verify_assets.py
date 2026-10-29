@@ -1,5 +1,5 @@
 """Verify a versioned private asset folder without downloading or running models."""
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import argparse
 import hashlib
 import json
@@ -14,7 +14,9 @@ def verify_assets(root: Path, manifest: Path) -> dict:
     total = 0
     for name, record in value['files'].items():
         relative = Path(name)
-        if relative.is_absolute() or '..' in relative.parts:
+        posix, windows = PurePosixPath(name), PureWindowsPath(name)
+        if (not name or posix.root or windows.root or windows.drive
+                or '..' in posix.parts or '..' in windows.parts):
             raise ValueError('Unsafe asset path: ' + name)
         path = (root / relative).resolve()
         if not path.is_relative_to(root):

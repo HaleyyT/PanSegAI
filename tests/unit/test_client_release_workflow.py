@@ -114,8 +114,10 @@ def test_hyperlinks_keep_visible_file_uris_and_spaces(tmp_path):
     for name in ['index.html','static-overlays.html']:(folder/name).write_text('test')
     plain=io.StringIO();print_review_links(folder,console=Console(file=plain,force_terminal=False))
     assert '%20' in plain.getvalue() and 'file://' in plain.getvalue()
-    rich=io.StringIO();print_review_links(folder,console=Console(file=rich,force_terminal=True,color_system='standard'))
+    rich=io.StringIO();print_review_links(folder,console=Console(file=rich,force_terminal=True,color_system='standard',legacy_windows=False))
     assert '\x1b]8;' in rich.getvalue()
+    legacy=io.StringIO();print_review_links(folder,console=Console(file=legacy,force_terminal=True,legacy_windows=True))
+    assert 'file://' in legacy.getvalue() and '%20' in legacy.getvalue()
 
 
 def test_client_offline_guard_is_inherited_and_blocks_sockets():
