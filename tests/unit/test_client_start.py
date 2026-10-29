@@ -182,7 +182,11 @@ def test_wrong_setup_state_is_refused_without_commands(project, value):
     assert not calls
 
 
-def test_zip_setup_really_extracts_before_preflight(project):
+def test_zip_setup_really_extracts_before_preflight(project, monkeypatch):
+    # Exercise ZIP IO deterministically, not the host's changing free space.
+    # Production's 2 GiB reserve remains enforced and has separate rejection tests.
+    from scripts.client_demo import bundle_setup
+    monkeypatch.setattr(bundle_setup.shutil, 'disk_usage', lambda path: SimpleNamespace(free=8 * 1024**3))
     root, assets, calls = project
     (assets / 'handover/routes.json').unlink(); (assets/'handover').rmdir(); assets.rmdir()
     path = root / 'Bundle (1).zip'
