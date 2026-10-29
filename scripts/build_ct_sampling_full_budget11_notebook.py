@@ -17,7 +17,8 @@ NAME = "05-03_ct_foreground_sampling_fold2_full_budget11_v1.ipynb"
 
 
 def build(approval_path, amendment_path):
-    approval_text = Path(approval_path).read_text()
+    # This is hash-bound evidence: text-mode newline conversion changes bytes.
+    approval_text = Path(approval_path).read_bytes().decode('utf-8')
     evidence = json.loads(approval_text)
     amendment = json.loads(Path(amendment_path).read_text())
     budget.check_amendment(amendment, approval_path)
@@ -45,7 +46,7 @@ def build(approval_path, amendment_path):
     text = text.replace('str(work / "ct_sampling_timing_runtime.py")', 'str(work / "ct_sampling_budget_amendment.py")')
     # Preserve EXACT pilot JSON bytes so its original checksum remains valid.
     text = text.replace('approval_path.write_text(json.dumps(json.loads(TIMING_APPROVAL_JSON)))',
-                        'approval_path.write_text(TIMING_APPROVAL_JSON)')
+                        'approval_path.write_text(TIMING_APPROVAL_JSON, encoding="utf-8", newline="")')
     text = text.replace('command += ["--approval", str(approval_path)]',
                         'command += ["--approval", str(approval_path), "--budget-amendment", str(work / "budget_amendment.json")]')
     execute["source"] = text.splitlines(True)

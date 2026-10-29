@@ -26,7 +26,11 @@ def test_duplicate_fingerprint_rows_are_rejected(tmp_path):
         fingerprint_lookup(index)
 
 
-@pytest.mark.parametrize('member', ['../outside.nii.gz', '/outside.nii.gz'])
+@pytest.mark.parametrize('member', [
+    '../outside.nii.gz', '/outside.nii.gz', r'..\outside.nii.gz',
+    r'\outside.nii.gz', r'C:\outside.nii.gz', r'C:outside.nii.gz',
+    r'\\server\share\outside.nii.gz',
+])
 def test_fingerprint_paths_cannot_escape_source(tmp_path, member):
     index = tmp_path / 'source_fingerprints.csv'
     write_index(index, [{**row(), 'image_archive_member': member}])

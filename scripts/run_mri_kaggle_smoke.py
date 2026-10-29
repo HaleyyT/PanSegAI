@@ -9,7 +9,7 @@ import csv
 import json
 import sys
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
@@ -35,8 +35,10 @@ def fingerprint_lookup(path):
         raise ValueError('Duplicate case IDs in canonical fingerprints.')
     for row in rows:
         for kind in ('image', 'mask'):
-            member = Path(row[f'{kind}_archive_member'])
-            if member.is_absolute() or '..' in member.parts:
+            name = row[f'{kind}_archive_member']
+            posix, windows = PurePosixPath(name), PureWindowsPath(name)
+            if (not name or posix.root or windows.root or windows.drive
+                    or '..' in posix.parts or '..' in windows.parts):
                 raise ValueError('Unsafe canonical source member path.')
     return result
 

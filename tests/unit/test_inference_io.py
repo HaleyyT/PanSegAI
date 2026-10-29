@@ -111,7 +111,7 @@ def test_existing_outputs_require_explicit_overwrite(ct_path: Path, tmp_path: Pa
 
 
 @pytest.mark.parametrize("alias", ["same_path", "hardlink", "symlink"])
-def test_overwrite_cannot_replace_input(ct_path: Path, tmp_path: Path, alias: str) -> None:
+def test_overwrite_cannot_replace_input(ct_path: Path, tmp_path: Path, alias: str, make_directory_alias) -> None:
     original = ct_path.read_bytes()
     output = ct_path if (alias == "same_path") else tmp_path / "pancreas.nii.gz"
 
@@ -119,7 +119,8 @@ def test_overwrite_cannot_replace_input(ct_path: Path, tmp_path: Path, alias: st
         output.hardlink_to(ct_path)
 
     elif (alias == "symlink"):
-        output.symlink_to(ct_path)
+        alias_folder = make_directory_alias(tmp_path / 'input-directory-alias', ct_path.parent)
+        output = alias_folder / ct_path.name
 
     with pytest.raises(ValueError, match="input scan|symbolic link"):
         validate_output_paths(ct_path, output, overwrite=True)

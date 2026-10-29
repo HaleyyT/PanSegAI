@@ -17,6 +17,17 @@ from scripts import ct_resolution_runtime as runtime
 from scripts.build_ct_resolution_notebook import build
 
 
+@pytest.fixture
+def notebook_project(tmp_path, monkeypatch):
+    import scripts.build_ct_resolution_notebook as builder
+    project = tmp_path / 'notebook-project'
+    (project / 'scripts').mkdir(parents=True); (project / 'notebooks').mkdir()
+    source = Path(__file__).resolve().parents[1] / 'scripts/ct_resolution_runtime.py'
+    (project / 'scripts/ct_resolution_runtime.py').write_bytes(source.read_bytes())
+    monkeypatch.setattr(builder, 'ROOT', project)
+    return project
+
+
 def policy():
     return runtime.derive_policy([[1,.8,.8],[3,.8,.8],[5,.8,.8]], [2.5,.8,.8], ["a","b","c"])
 
@@ -176,7 +187,7 @@ def test_geometry_and_count_mismatch_rejected(tmp_path):
     with pytest.raises(ValueError): runtime.validate_predictions(validation,folder,["other"])
 
 
-def test_paired_report_and_registered_grid_overlays_execute(tmp_path):
+def test_paired_report_and_registered_grid_overlays_execute(tmp_path, notebook_project):
     """Exercise the analysis stage before committing hours to a FULL run."""
     from nnunetv2.training.dataloading.nnunet_dataset import nnUNetDatasetBlosc2
     folder,validation=make_prediction_bundle(tmp_path)
@@ -285,7 +296,7 @@ def test_warm_benchmark_reuses_one_case_and_rejects_changed_metrics(tmp_path,mon
     assert len(calls)==2
 
 
-def test_generated_notebook_privacy_inputs_and_python_syntax():
+def test_generated_notebook_privacy_inputs_and_python_syntax(notebook_project):
     folder=build()
     metadata=json.loads((folder/"kernel-metadata.json").read_text())
     assert metadata["is_private"] is True

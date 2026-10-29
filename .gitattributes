@@ -1,3 +1,6 @@
+# Python source hashes must match across Windows and POSIX checkouts.
+*.py text eol=lf
+
 # Frozen protocol CSVs are byte-addressed by integrity indexes. Preserve their
 # standard CSV CRLF bytes on checkout; CR at EOL is not trailing whitespace.
 /reports/preprocessing/pansegdata_t2/approved_protocol_v1/*.csv -text whitespace=cr-at-eol
@@ -8,3 +11,32 @@
 /experiments/planar_tta_20261026/**/anchors/*.csv whitespace=cr-at-eol
 # Preserve the already submitted bootstrap's final blank line.
 /experiments/planar_tta_20261026/runtime_bootstrap.py whitespace=-blank-at-eof
+
+# Release regression evidence is pinned to its original tagged bytes.
+/docs/analysis/amos_breakdown.md -text whitespace=cr-at-eol
+/docs/decisions/PanSegAI_Week6_Revised_End-to-end_v4.md -text whitespace=cr-at-eol
+/notebooks/04-03_mri_protocol_preprocess_v1.ipynb -text whitespace=cr-at-eol
+/notebooks/04-04_mri_protocol_train_fold0_v1.ipynb -text whitespace=cr-at-eol
+/notebooks/04-04_mri_protocol_train_fold0_v2.ipynb -text whitespace=cr-at-eol
+/notebooks/04-05_mri_protocol_train_fold1_v1.ipynb -text whitespace=cr-at-eol
+/notebooks/04-05_mri_protocol_train_fold1_v2.ipynb -text whitespace=cr-at-eol
+/notebooks/04-06_mri_protocol_train_fold2_v1.ipynb -text whitespace=cr-at-eol
+/notebooks/04-06_mri_protocol_train_fold2_v2.ipynb -text whitespace=cr-at-eol
+/notebooks/05-02_ct_resolution_robustness_fold2_v1.ipynb -text whitespace=cr-at-eol
+/reports/data_audit/amos/README.md -text whitespace=cr-at-eol
+/reports/data_audit/ct_pipeline_readiness_matrix.md -text whitespace=cr-at-eol
+/reports/data_audit/label_harmonisation.md -text whitespace=cr-at-eol
+/reports/data_audit/msd_task07/audit_report.md -text whitespace=cr-at-eol
+/reports/data_audit/msd_task07/case_metadata.csv -text whitespace=cr-at-eol
+/reports/data_audit/msd_task07/qc_manual_review.csv -text whitespace=cr-at-eol
+/reports/data_audit/msd_task07/source_manifest.csv -text whitespace=cr-at-eol
+/reports/data_audit/pansegdata_t2/ai_qc_review_v1/atlas_verified/atlas_provenance.json -text whitespace=cr-at-eol
+/reports/data_audit/pansegdata_t2/ai_qc_review_v1/final_decisions/cohort_qc_dispositions_v1.csv -text whitespace=cr-at-eol
+/reports/data_audit/pansegdata_t2/ai_qc_review_v1/focused_verified/atlas_provenance.json -text whitespace=cr-at-eol
+/reports/data_audit/pansegdata_t2/ai_qc_review_v1/gap_cases_verified/atlas_provenance.json -text whitespace=cr-at-eol
+/reports/data_audit/pansegdata_t2/ai_qc_review_v1/source_gap_inventory/atlas_provenance.json -text whitespace=cr-at-eol
+/reports/data_audit/pansegdata_t2/case_audit_v1.csv -text whitespace=cr-at-eol
+/reports/experimental_protocol.md -text whitespace=cr-at-eol
+/reports/experimental_protocol/msd_task07_ct_split_candidate_v1/README.md -text whitespace=cr-at-eol
+/reports/experiments/protocol_deviation_log_v1.csv -text whitespace=cr-at-eol
+/reports/experiments/run_registry_v1.csv -text whitespace=cr-at-eol
