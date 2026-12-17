@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "created_date_sydney": "2026-10-15",
+  "status": "DESIGN_ONLY",
+  "source_design": "docs/experiments/Experiment_Expansion_20261015.md",
+  "new_chat_prompt": "docs/handoffs/Experiment_Lab_Work_Chat_20261015.md",
+  "team_run_assumption": "User asks us to assume all six existing assigned arms are underway; no live status verification implied",
+  "verified_account": {
+    "display_name": "Anshushi",
+    "source": "Chrome account-menu quota display",
+    "gpu_remaining_hours": 30,
+    "gpu_total_hours": 30,
+    "observed_date_sydney": "2026-10-15",
+    "quota_may_change": true
+  },
+  "new_gpu_jobs_launched": 0,
+  "executable_second_wave_notebooks_created": 0,
+  "experiments": [
+    {
+      "id": "MRI_EPOCH200",
+      "modality": "MRI_T2",
+      "launch_priority": 1,
+      "candidate_epochs": 200,
+      "intervention": "Fresh matched100-epoch control versus fresh standard200 recipe;200-epoch schedule fixed from start",
+      "status": "DESIGN_ONLY",
+      "protocol_hash": null,
+      "run_url": null,
+      "result": null
+    },
+    {
+      "id": "CT_LR005_200",
+      "modality": "CT",
+      "launch_priority": 2,
+      "candidate_epochs": 200,
+      "intervention": "Initial LR0.005 versus0.01; all other settings fixed",
+      "status": "DESIGN_ONLY",
+      "protocol_hash": null,
+      "run_url": null,
+      "result": null
+    },
+    {
+      "id": "CT_LATEAVG21_200",
+      "modality": "CT",
+      "launch_priority": 3,
+      "candidate_epochs": 200,
+      "intervention": "Uniform mean of exactly epoch-end states180\u2013200; same-trajectory raw-final comparison plus original standard200 anchor",
+      "status": "DESIGN_ONLY",
+      "protocol_hash": null,
+      "run_url": null,
+      "result": null
+    },
+    {
+      "id": "MRI_CONTRAST10",
+      "modality": "MRI_T2",
+      "launch_priority": 4,
+      "candidate_epochs": 100,
+      "intervention": "Monotonic five-knot patch contrast augmentation, probability0.30, interior displacement bound0.10 robust span",
+      "status": "DESIGN_ONLY",
+      "protocol_hash": null,
+      "run_url": null,
+      "result": null
+    },
+    {
+      "id": "MRI_LR005_100",
+      "modality": "MRI_T2",
+      "launch_priority": 5,
+      "candidate_epochs": 100,
+      "intervention": "Fresh100 paired control/candidate; initial LR0.005 versus0.01",
+      "status": "DESIGN_ONLY",
+      "protocol_hash": null,
+      "run_url": null,
+      "result": null
+    },
+    {
+      "id": "CT_RESENCM_200",
+      "modality": "CT",
+      "launch_priority": 6,
+      "candidate_epochs": 200,
+      "intervention": "Official residual-encoder M preset; conditional on single-T4 memory and throughput feasibility",
+      "status": "DESIGN_ONLY",
+      "protocol_hash": null,
+      "run_url": null,
+      "result": null
+    }
+  ],
+  "selection_cutoff": "2026-10-20",
+  "locked_or_external_execution_authorised": false,
+  "primary_reference_masks_changed": false
+}

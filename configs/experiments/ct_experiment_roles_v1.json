@@ -1,0 +1,88 @@
+{
+  "role_policy_version": "pansegai_ct_experiment_roles_v1",
+  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "scope": "CT baseline and final evaluation only",
+  "split_status": "PROVISIONAL_NOT_FROZEN",
+  "primary_ct_target_version": "pansegai_pancreas_parenchyma_ct_v1",
+  "primary_ct_target_mapping": {"0": 0, "1": 1, "2": 0},
+  "acquisition_metadata_schema_version": "acquisition_metadata_v1",
+  "provenance_claim_policy": "Centre/scanner subgroup or centre-holdout claims require CASE_LEVEL_VERIFIED linkage under acquisition_metadata_v1. Until then, restrict claims to dataset-level provenance or cross-dataset external CT evaluation.",
+  "cohorts": [
+    {
+      "dataset": "MSD_Task07",
+      "modality": "CT",
+      "domain": "MSKCC_DATASET_LEVEL_ONLY",
+      "role": "DEVELOPMENT_AND_LOCKED_INTERNAL_TEST",
+      "allowed_uses": ["development_cv", "final_locked_internal_evaluation_after_candidate_freeze"],
+      "prohibited_uses": ["slice_level_splitting", "locked_internal_test_tuning", "external_test"],
+      "approval_status": "ROLE_REVIEW_READY_TARGET_QC_DUPLICATE_APPROVED_SPLIT_PENDING",
+      "claim_scope": "MSD_TASK07_INTERNAL_EVALUATION_ONLY",
+      "provenance": {
+        "metadata_linkage_status": "DATASET_LEVEL_ONLY",
+        "source_center_raw": "Memorial Sloan Kettering Cancer Center (dataset-level source provenance)",
+        "analysis_center": "NOT_AVAILABLE",
+        "center_mapping_status": "NOT_REQUIRED",
+        "center_mapping_version": "acquisition_metadata_v1",
+        "metadata_source_reference": "MSD Task07 source description plus DATA-01 read-only audit",
+        "missingness": "Per-case centre, scanner, vendor, protocol, and contrast-phase fields are unavailable in the supplied NIfTI/dataset JSON.",
+        "case_level_centre_or_scanner_analysis_allowed": false
+      }
+    },
+    {
+      "dataset": "AMOS",
+      "modality": "CT",
+      "domain": "AMOS",
+      "role": "CONDITIONAL_LOCKED_EXTERNAL_TEST",
+      "allowed_uses": ["structural_audit", "semantic_harmonisation", "external_evaluation_after_eligibility_and_candidate_freeze"],
+      "prohibited_uses": ["development_cv", "preprocessing_tuning", "checkpoint_selection", "model_selection", "hyperparameter_tuning"],
+      "approval_status": "CONDITIONAL_PENDING_AUDIT_AND_TARGET_COMPATIBILITY",
+      "claim_scope": "CROSS_DATASET_EXTERNAL_CT_EVALUATION_ONLY",
+      "provenance": {
+        "metadata_linkage_status": "SOURCE_METADATA_UNJOINED",
+        "source_center_raw": "NOT_AVAILABLE",
+        "analysis_center": "NOT_AVAILABLE",
+        "center_mapping_status": "UNKNOWN",
+        "center_mapping_version": "acquisition_metadata_v1",
+        "metadata_source_reference": "AMOS source metadata reviewed under acquisition_metadata_v1; verified image-to-metadata linkage remains pending.",
+        "missingness": "Do not make per-case centre/scanner/protocol claims or stratify until source metadata are unambiguously joined to image-mask pairs.",
+        "case_level_centre_or_scanner_analysis_allowed": false
+      }
+    },
+    {
+      "dataset": "Backup_CT",
+      "modality": "CT",
+      "domain": "UNRESOLVED",
+      "role": "CONDITIONAL_LOCKED_EXTERNAL_TEST",
+      "allowed_uses": ["structural_audit", "semantic_harmonisation", "external_evaluation_after_eligibility_and_candidate_freeze"],
+      "prohibited_uses": ["development_cv", "preprocessing_tuning", "checkpoint_selection", "model_selection", "hyperparameter_tuning"],
+      "approval_status": "CONDITIONAL_PENDING_ACCESS_AUDIT_PROVENANCE_AND_TARGET_COMPATIBILITY",
+      "claim_scope": "CROSS_DATASET_EXTERNAL_CT_EVALUATION_ONLY",
+      "provenance": {
+        "metadata_linkage_status": "NOT_AVAILABLE",
+        "source_center_raw": "NOT_AVAILABLE",
+        "analysis_center": "NOT_AVAILABLE",
+        "center_mapping_status": "UNKNOWN",
+        "center_mapping_version": "acquisition_metadata_v1",
+        "metadata_source_reference": "Backup CT source, access route, and metadata are not yet approved or audited.",
+        "missingness": "All acquisition and centre/scanner provenance fields remain unavailable pending approved dataset access and audit.",
+        "case_level_centre_or_scanner_analysis_allowed": false
+      }
+    }
+  ],
+  "out_of_scope_modalities": [
+    {
+      "dataset": "AMOS",
+      "modality": "MRI",
+      "role": "SEPARATE_MODALITY_EXPERIMENT",
+      "claim_boundary": "CT-to-MRI is modality shift; it must not be described as CT centre or external-domain generalisation."
+    }
+  ],
+  "freeze_prerequisites": [
+    "approved target mapping and version",
+    "resolved human-QC ledger",
+    "approved duplicate primary policy",
+    "approved CT protocol and independent review",
+    "subgroup-support diagnostics"
+  ],
+  "raw_data_policy": "Raw images and labels are immutable; all approved transformations occur only in derived data."
+}

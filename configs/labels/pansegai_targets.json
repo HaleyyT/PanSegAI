@@ -1,0 +1,29 @@
+{
+  "config_version": "pansegai_targets_v1",
+  "status": "APPROVED_FOR_PRIMARY_CT_V1_WITH_CLIENT_SEMANTICS_LIMITATION",
+  "approval": {
+    "date": "2026-09-08",
+    "decision_owner": "Haley Tran",
+    "decision_record": "docs/private/PanSegAI_MSD_Primary_Cohort_Target_Split_Approval_v1.md"
+  },
+  "primary_target": "pansegai_pancreas_parenchyma_ct_v1",
+  "targets": {
+    "pansegai_pancreas_parenchyma_ct_v1": {
+      "mapping": {"0": 0, "1": 1, "2": 0},
+      "status": "APPROVED_PRIMARY_CT_V1",
+      "meaning": "MSD label-1 pancreatic parenchyma/organ target; tumour label-2 remains immutable source information and a secondary difficulty covariate.",
+      "external_compatibility": "Most defensible current comparator target for organ-pancreas outputs; AMOS CT eligibility and exact reference semantics remain conditional until source verification."
+    },
+    "msd_task07_multiclass": {
+      "mapping": {"0": 0, "1": 1, "2": 2},
+      "status": "SOURCE_REPRESENTATION_ONLY"
+    },
+    "msd_task07_pancreas_tumour_union": {
+      "mapping": {"0": 0, "1": 1, "2": 1},
+      "status": "MSD_ONLY_SECONDARY_OPTION_NOT_PRIMARY",
+      "limitation": "No established target equivalence to AMOS organ-pancreas labels or the TotalSegmentator pancreas output."
+    }
+  },
+  "raw_data_policy": "Mappings are applied only when creating versioned derived training data; raw NIfTI images and masks are never changed.",
+  "client_semantics_limitation": "Available client evidence supports pancreas segmentation but does not explicitly decide whether tumour-labelled voxels belong to the primary foreground. A future explicit client request is a prospective protocol change, not a post-result remapping."
+}

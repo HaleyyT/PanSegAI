@@ -1,0 +1,6 @@
+include README.md LICENSE CREDITS.md THIRD_PARTY_NOTICES.md PUBLIC_SOURCE_PROVENANCE.md
+include run_tests.py run_client.py start.py
+recursive-include prototype *.html *.css *.js *.md
+recursive-include configs *.json *.md
+recursive-include requirements *.txt
+recursive-include scripts *.py *.md

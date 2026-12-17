@@ -1,0 +1,16 @@
+{
+  "source": "/home/ansh-gupta/Downloads/COMP3888_TH10_03_P35_Client_Review_20261015_Updated_Final.pdf",
+  "sha256": "b0349c4b31e962ff427c728a16e67f697dea8f306e4c19ae8f076d48d390caaf",
+  "accepted": [
+    "CT target settled",
+    "CT TV3070 rejected",
+    "MRI flags retained",
+    "AMOS freeze limitations",
+    "20 October selection cutoff and 21\u201322 October integration",
+    "29 October demo still proposed"
+  ],
+  "stale_status": [
+    "MRI repair not launched: CLI reports repaired candidate RUNNING on15 October; no epoch/completion inference"
+  ],
+  "authority": "technical working decisions delegated by Ansh; client-boundary questions remain pending"
+}

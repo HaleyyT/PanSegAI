@@ -1,0 +1,78 @@
+{
+  "method": "Python Random shuffle with randomly generated recorded seed; no workload-based choice",
+  "seed": 9725845412460032111,
+  "experiments": [
+    {
+      "experiment": "CT_FOCAL1",
+      "modality": "CT",
+      "owner": "Melika",
+      "priority": "PRIMARY",
+      "intervention": "Focal CE gamma 1, keeping standard Dice",
+      "hypothesis": "Reduce easy-background dominance; not Tversky or a foreground-sampling intervention.",
+      "status": "PACKAGED_NOT_TRAINED",
+      "stage_C_starter": "https://www.kaggle.com/code/anshg1/pansegai-ct-focal1-c-melika",
+      "stage_A_starter": "https://www.kaggle.com/code/anshg1/pansegai-ct-focal1-a-melika",
+      "owner_result_url": null
+    },
+    {
+      "experiment": "CT_BOUNDARY15",
+      "modality": "CT",
+      "owner": "Dilon",
+      "priority": "PRIMARY",
+      "intervention": "Boundary-band CE weight 1.5, keeping standard Dice",
+      "hypothesis": "Emphasise both sides of target edges without changing sampling or labels.",
+      "status": "PACKAGED_NOT_TRAINED",
+      "stage_C_starter": "https://www.kaggle.com/code/anshg1/pansegai-ct-boundary15-c-dilon",
+      "stage_A_starter": "https://www.kaggle.com/code/anshg1/pansegai-ct-boundary15-a-dilon",
+      "owner_result_url": null
+    },
+    {
+      "experiment": "MRI_BIAS15",
+      "modality": "MRI",
+      "owner": "Ulzi",
+      "priority": "PRIMARY",
+      "intervention": "Smooth multiplicative intensity field, gain 0.85\u20131.15 on 30% of patches",
+      "hypothesis": "Test intensity inhomogeneity robustness; distinct from Haley\u2019s through-plane resolution operator.",
+      "status": "PACKAGED_NOT_TRAINED",
+      "stage_C_starter": "https://www.kaggle.com/code/anshg1/pansegai-mri-bias15-c-ulzi",
+      "stage_A_starter": "https://www.kaggle.com/code/anshg1/pansegai-mri-bias15-a-ulzi",
+      "owner_result_url": null
+    },
+    {
+      "experiment": "MRI_LS05",
+      "modality": "MRI",
+      "owner": "Mitchell",
+      "priority": "PRIMARY",
+      "intervention": "CE label smoothing epsilon 0.05, keeping standard Dice",
+      "hypothesis": "Test regularisation against overconfidence without editing published reference masks.",
+      "status": "PACKAGED_NOT_TRAINED",
+      "stage_C_starter": "https://www.kaggle.com/code/anshg1/pansegai-mri-ls05-c-mitchell",
+      "stage_A_starter": "https://www.kaggle.com/code/anshg1/pansegai-mri-ls05-a-mitchell",
+      "owner_result_url": null
+    },
+    {
+      "experiment": "CT_LS05",
+      "modality": "CT",
+      "owner": "Vickie",
+      "priority": "RESERVE",
+      "intervention": "CE label smoothing epsilon 0.05, keeping standard Dice",
+      "hypothesis": "Cross-modality follow-up to MRI regularisation; baseline FP125 used class weights instead.",
+      "status": "PACKAGED_NOT_TRAINED",
+      "stage_C_starter": "https://www.kaggle.com/code/anshg1/pansegai-ct-ls05-c-vickie",
+      "stage_A_starter": "https://www.kaggle.com/code/anshg1/pansegai-ct-ls05-a-vickie",
+      "owner_result_url": null
+    },
+    {
+      "experiment": "MRI_BOUNDARY15",
+      "modality": "MRI",
+      "owner": "Saima",
+      "priority": "RESERVE",
+      "intervention": "Boundary-band CE weight 1.5, keeping standard Dice",
+      "hypothesis": "Cross-modality boundary-loss follow-up; does not assume flagged annotations are incorrect.",
+      "status": "PACKAGED_NOT_TRAINED",
+      "stage_C_starter": "https://www.kaggle.com/code/anshg1/pansegai-mri-boundary15-c-saima",
+      "stage_A_starter": "https://www.kaggle.com/code/anshg1/pansegai-mri-boundary15-a-saima",
+      "owner_result_url": null
+    }
+  ]
+}

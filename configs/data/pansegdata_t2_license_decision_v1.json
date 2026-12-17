@@ -1,0 +1,17 @@
+{
+  "decision_version": "pansegdata_t2_license_decision_v1",
+  "status": "DOCUMENTED",
+  "governing_local_evidence": "data/raw/panSegData/LICENSE.txt",
+  "license": "CC BY-NC 4.0",
+  "permitted_project_use": "Non-commercial university research, development and evaluation with attribution, subject to institutional policy.",
+  "requirements": [
+    "Cite Zhang et al., Medical Image Analysis 99 (2025) 103382.",
+    "Identify adaptations or derived artifacts.",
+    "Do not use for commercial purposes.",
+    "Do not redistribute source or derived data unless the redistribution complies with CC BY-NC 4.0 and institutional policy."
+  ],
+  "conflict_resolution": "The local Kaggle dataset-metadata.json says CC-BY-SA-4.0, but it is mirror packaging metadata. The downloaded dataset's named LICENSE.txt explicitly applies CC BY-NC 4.0. The official OSF node currently exposes no project-level licence value. Apply the more restrictive source-bundle licence and do not treat the Kaggle tag as authority.",
+  "raw_metadata_modified": false,
+  "source_record": "https://osf.io/kysnj/",
+  "official_osf_api_checked_utc": "2026-09-19"
+}

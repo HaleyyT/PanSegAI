@@ -1,0 +1,34 @@
+<section class="surface-shell" data-surface-viewer aria-labelledby="surface-title">
+  <div class="surface-heading">
+    <div class="surface-title-row">
+      <h2 id="surface-title">3D prediction</h2>
+      <span class="surface-mode-tag" data-surface-mode aria-live="polite" hidden>Original surface</span>
+      <button type="button" class="button secondary" data-surface-load disabled>Load 3D view</button>
+    </div>
+    <p>Explore the whole mask in physical space.</p>
+  </div>
+  <div class="surface-stage" data-surface-stage hidden>
+    <canvas data-surface-canvas tabindex="0" aria-label="3D predicted mask. Drag to rotate; arrow keys rotate, plus and minus zoom, Home resets."></canvas>
+    <canvas class="surface-axes" data-surface-axes width="120" height="120" aria-hidden="true"></canvas>
+    <span class="surface-coordinate">RAS · physical space</span>
+  </div>
+  <div class="surface-controls" data-surface-controls hidden role="group" aria-label="3D camera controls">
+    <label><input type="checkbox" data-surface-smooth> Smooth display</label>
+    <button type="button" class="button quiet" data-surface-action="left" aria-label="Rotate 3D mask left">←</button>
+    <button type="button" class="button quiet" data-surface-action="right" aria-label="Rotate 3D mask right">→</button>
+    <button type="button" class="button quiet" data-surface-action="up" aria-label="Rotate 3D mask up">↑</button>
+    <button type="button" class="button quiet" data-surface-action="down" aria-label="Rotate 3D mask down">↓</button>
+    <button type="button" class="button quiet" data-surface-action="in" aria-label="Zoom 3D mask in">＋</button>
+    <button type="button" class="button quiet" data-surface-action="out" aria-label="Zoom 3D mask out">−</button>
+    <button type="button" class="button quiet" data-surface-action="front">Anterior</button>
+    <button type="button" class="button quiet" data-surface-action="reset">Reset view</button>
+  </div>
+  <div class="surface-footer">
+    <p data-surface-status role="status" aria-live="polite">Run inference or open a saved result to view its mask in 3D.</p>
+    <details class="surface-guide"><summary>3D controls and display notes</summary>
+    <p class="surface-help" data-surface-help hidden>Drag to rotate · scroll to zoom · keyboard controls available when the view is focused.</p>
+    <p class="surface-note">Prediction surface only; use the slices to compare with the scan or reference. Every component is retained. Optional smoothing affects only the displayed surface; the downloaded mask and its measurements are unchanged.</p>
+    </details>
+    <a class="text-link" data-surface-download hidden download="pansegai-3d.html">Download offline 3D view</a>
+  </div>
+</section>

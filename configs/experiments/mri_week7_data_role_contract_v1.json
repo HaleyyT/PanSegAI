@@ -1,0 +1,66 @@
+{
+  "contract_version": "pansegai_mri_week7_data_role_contract_v1",
+  "status": "BLOCKED_PENDING_SEMANTICS_PROVENANCE_AND_REVIEW",
+  "purpose": "Executable MRI target and data-role contract for SCRUM-107, SCRUM-108 and SCRUM-109.",
+  "evidence_reused": {
+    "strategy": "configs/experiments/mri_experiment_strategy_v1.json",
+    "multicentre_protocol": "docs/decisions/PanSegAI_MRI_Multicentre_Generalisation_Protocol_v1.md",
+    "pansegdata_audit": "reports/data_audit/pansegdata_t2/dataset_summary_v1.json",
+    "amos_semantics_task": "SCRUM-53"
+  },
+  "experiment_boundary": {
+    "ct_and_mri_are_separate_experiments": true,
+    "metrics_may_be_pooled": false,
+    "external_data_may_influence_target_split_preprocessing_training_checkpoint_or_redesign": false,
+    "raw_data_is_immutable": true
+  },
+  "target": {
+    "target_version": "pansegai_mri_pancreas_organ_t2_candidate_v1",
+    "status": "PENDING_AUTHORITATIVE_CONFIRMATION_AND_INDEPENDENT_REVIEW",
+    "task": "binary pancreas-organ segmentation",
+    "mapping": {"0": 0, "1": 1},
+    "semantic_rule": "Do not describe this target as parenchyma-only unless each included source proves that pathology is excluded or has an approved deterministic mapping.",
+    "raw_masks_modified": false
+  },
+  "candidate_sources": [
+    {
+      "source": "PanSegData T2",
+      "modality_sequence": "MRI / T2W",
+      "candidate_case_count": 382,
+      "label_meaning": "UNKNOWN_PENDING_AUTHORITATIVE_ANNOTATION_SOURCE",
+      "proposed_role_under_multicentre_protocol": "PRIMARY_SOURCE__DEVELOPMENT_PLUS_LOCKED_INTERNAL",
+      "current_permitted_role": "AUDIT_AND_TECHNICAL_SMOKE_ONLY",
+      "development_allowed_now": false,
+      "evidence": "reports/data_audit/pansegdata_t2/dataset_summary_v1.json"
+    },
+    {
+      "source": "Cyst-X IU + EMC T2",
+      "modality_sequence": "MRI / T2 (protocol candidate)",
+      "candidate_case_count": 176,
+      "label_meaning": "UNKNOWN_PENDING_AUDIT",
+      "proposed_role_under_multicentre_protocol": "EXTERNAL_A",
+      "current_permitted_role": "NO_DEVELOPMENT_INFLUENCE",
+      "development_allowed_now": false,
+      "evidence": "docs/decisions/PanSegAI_MRI_Multicentre_Generalisation_Protocol_v1.md"
+    },
+    {
+      "source": "AMOS MRI labelled subset",
+      "modality_sequence": "MRI / sequence eligibility TBD",
+      "candidate_case_count": "TBD_BY_AUDIT",
+      "label_meaning": "PENDING_SCRUM_53_SOURCE_EVIDENCE",
+      "proposed_role_under_multicentre_protocol": "EXTERNAL_B",
+      "current_permitted_role": "NO_DEVELOPMENT_INFLUENCE",
+      "development_allowed_now": false,
+      "evidence": "SCRUM-53"
+    }
+  ],
+  "role_decision": {
+    "status": "RESOLVED_BY_CONTROLLING_PROTOCOL",
+    "controlling_record": "docs/decisions/PanSegAI_MRI_Multicentre_Generalisation_Protocol_v1.md",
+    "decision": "PanSegData T2 is the primary MRI source. After all eligibility and governance gates close, it will be split by patient/dependency group into development and locked internal-test cohorts. Cyst-X IU+EMC T2 is External A; AMOS MRI is External B if eligible.",
+    "restriction": "This role decision does not itself approve a formal cohort, split, fingerprint, plan, preprocessing or training run."
+  },
+  "formal_release_requirements": [
+    "authoritative target semantics and label mapping", "patient/dependency identity and centre provenance", "duplicate and geometry review", "targeted human QC and independent audit pass", "licence resolution", "reviewed full DEV/LOCKED manifest with three development folds", "Haley approval and Vickie methodology review"
+  ]
+}

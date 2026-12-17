@@ -1,0 +1,8 @@
+{
+  "contract_checks": 4,
+  "real_CPU_checkpoint_weight_loading": "CT_AND_MRI_PASS",
+  "dataset_class_discovery_mocked_for_constructor_only": true,
+  "GPU_inference_tested": false,
+  "protected_cases_used": 0,
+  "training_started": false
+}

@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "scope": "New explicit delivery seals, same Ansh selected weights and original scientific inference math",
+  "models": [
+    {
+      "modality": "CT",
+      "fold": 0,
+      "model_id": "nnunet_reference_ct_single",
+      "model_freeze_sha256": "57976d076b77d33a70834e2bbd6ba8138263e7fe7194af4a86c2036336dc24a1",
+      "checkpoint_sha256": "dacddb3ebbd070f3832f2a8c806f3921eeccadf0eae0f52632e5d6d2ab637a9d",
+      "bundle": "ct200",
+      "original_private_single_freeze_sha256_preserved": "222993b3a7ca4200d0e61a2fc47ec1a45fd862c2fbfd3749e441ca0bdbe9e047"
+    },
+    {
+      "modality": "MRI_T2",
+      "fold": 1,
+      "model_id": "nnunet_reference_mri_single",
+      "model_freeze_sha256": "25f410ff0565b7ec9fd3c489eb9b4317d1a1194401772852aff018308e4d4d71",
+      "checkpoint_sha256": "950ec8bc201d8ae7a772a17b568187bb25eb13b6fee87fb66b1f9d2ef86e7472",
+      "bundle": "mri100",
+      "original_private_single_freeze_sha256_preserved": "3fe6e43422b23acb826007a505ac9b191b8cd4b317d78e2f9d0eccb7af10be65"
+    }
+  ],
+  "CPU_profile": {
+    "torch": "2.13.0",
+    "nnunetv2": "2.8.1",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "nibabel": "5.4.2",
+    "dynamic-network-architectures": "0.4.4"
+  },
+  "validation_selection": {
+    "CT": [
+      {
+        "modality": "CT",
+        "fold": 0,
+        "validation_cases": 75,
+        "mean_foreground_Dice": 0.8447772665956697,
+        "checkpoint_final_sha256": "dacddb3ebbd070f3832f2a8c806f3921eeccadf0eae0f52632e5d6d2ab637a9d",
+        "per_case_metrics_sha256": "bf3fad9415b78af5f4397bf7514d5a3f626c49419c1c472039e9a9e480e14345",
+        "summary_sha256": "92bf6b808d8e793df737068208adc965022b671204b78d53779e9b3b1cfeb791",
+        "original_handoff_sha256": "4f7bd7b5fe3449c71e97e6414e48106c9ae2f80ab65285cebd1fede5caee176e",
+        "checkpoint_rule": "final_per_budget200",
+        "source_ref": "anshg1/03-evaluate"
+      },
+      {
+        "modality": "CT",
+        "fold": 1,
+        "validation_cases": 74,
+        "mean_foreground_Dice": 0.8383257520045493,
+        "checkpoint_final_sha256": "92fc6e254c4f3c50b6eaefa649a19020ff2a60083028b2008cf9086a5f710648",
+        "per_case_metrics_sha256": "41e287ca465bdb8a681d6b14098f64e1c3bf19de0f2815a33aefbe469cb54e7f",
+        "summary_sha256": "6aa4ed6d278595eb46781079ea0c905f16695fe15e5e7cf3942dcc8e13880c3c",
+        "original_handoff_sha256": "4ea0293c0c7f7df4dd379914f616de67adf8d0a7f63248d1cf8d19ad832dfa3b",
+        "checkpoint_rule": "final_per_budget200",
+        "source_ref": "anshg1/stage-c-fold-1"
+      },
+      {
+        "modality": "CT",
+        "fold": 2,
+        "validation_cases": 74,
+        "mean_foreground_Dice": 0.8389389347032952,
+        "checkpoint_final_sha256": "18755c2f7a3e117194ac8518ac830313007597a87a600dd987c3166212178209",
+        "per_case_metrics_sha256": "5ca12b76644c4c0ffb210889442e6115ba4755e408f4da0cb7f0785f33ec9769",
+        "summary_sha256": "8d9c6a5b59997a8f4c3adb971ef94b4863608322f38b9384245ec989e7edc3c1",
+        "original_handoff_sha256": "541378510becc0d7a9c144a94bb2faed3cdfcf13b8043b2fc33cbf9183cfedef",
+        "checkpoint_rule": "final_per_budget200",
+        "source_ref": "anshushi/stage-c-fold-2"
+      }
+    ],
+    "MRI_T2": [
+      {
+        "modality": "MRI_T2",
+        "fold": 0,
+        "validation_cases": 100,
+        "mean_foreground_Dice": 0.8394560362094897,
+        "checkpoint_final_sha256": "4fea5a6e5dcf5cec301c00c304c51323997946eda771822d6e3d7a350c904408",
+        "summary_sha256": "414b3cb21025980fe91d0503f7a3db8deede4f7296756e5aee9b006c72723481",
+        "training_contract_sha256": "2ea0d89730ef64a8657eff1aa3858dcf41a2f336d4ab716adabad5a872812f02",
+        "checkpoint_rule": "original_baseline100_final",
+        "source_ref": "haleyyt/pansegai-mri-t2-fold-0-training"
+      },
+      {
+        "modality": "MRI_T2",
+        "fold": 1,
+        "validation_cases": 100,
+        "mean_foreground_Dice": 0.8551936681967307,
+        "checkpoint_final_sha256": "950ec8bc201d8ae7a772a17b568187bb25eb13b6fee87fb66b1f9d2ef86e7472",
+        "summary_sha256": "562f0211ad64df7ad2169c64590d603ec4bac4e911f659daba2dadfa201e2edc",
+        "training_contract_sha256": "2093a9f83601e3d89da0e47eb8042fd4c015b2be70b0fb4acd809fc2e3045292",
+        "checkpoint_rule": "original_baseline100_final",
+        "source_ref": "haleyyt/pansegai-mri-t2-fold-1-training"
+      },
+      {
+        "modality": "MRI_T2",
+        "fold": 2,
+        "validation_cases": 100,
+        "mean_foreground_Dice": 0.8329293596075433,
+        "checkpoint_final_sha256": "a882517e60166946140ed033f80ecad0b52ec6d7bed4d5eef631351271114304",
+        "summary_sha256": "e314463b59e3222aa8e9edecadbd7c7ab527d0753fc1c405259682b476efcabb",
+        "training_contract_sha256": "f9a2e0754fd44799712f6353f8c54bbc00d4b8bd19f0e59b9402a57957ece66b",
+        "checkpoint_rule": "original_baseline100_final",
+        "source_ref": "haleyyt/pansegai-mri-t2-fold-2-training"
+      }
+    ]
+  }
+}

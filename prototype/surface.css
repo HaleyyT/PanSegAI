@@ -1,0 +1,28 @@
+.surface-shell{margin-top:24px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text)}
+.surface-heading{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.surface-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.surface-title-row h2{margin:0}
+.surface-title-row [data-surface-load]{margin-left:auto}
+.surface-heading h2{font-size:1.2rem;margin:0 0 6px;letter-spacing:0}
+.surface-heading p{margin:0;color:var(--muted)}
+.surface-shell [data-surface-status]{font-size:.9rem;color:var(--muted);line-height:1.5}
+.surface-stage{position:relative;height:clamp(280px,45vw,460px);overflow:hidden;border:1px solid #42554e;border-radius:10px;background:#101b20}
+.surface-stage [data-surface-canvas]{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.surface-stage [data-surface-canvas]:active{cursor:grabbing}
+.surface-stage [data-surface-canvas]:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
+.surface-stage .surface-axes{position:absolute;bottom:10px;right:10px;width:110px;height:110px;pointer-events:none}
+.surface-coordinate{position:absolute;left:14px;bottom:12px;color:#d7e8e3;font-size:.75rem;pointer-events:none}
+.surface-controls{display:flex;align-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.offline-grid .surface-controls{margin-top:0}
+.surface-controls label{display:inline-flex;align-items:center;gap:6px;margin-right:4px;min-height:38px}
+.surface-controls button{min-width:38px;min-height:38px}
+.surface-help,.surface-note{font-size:.8rem;color:var(--muted);line-height:1.6;margin:12px 0}
+.surface-shell a{display:inline-block;margin-top:4px;color:var(--accent)}
+#runCheckpoint{overflow-wrap:anywhere;white-space:pre-line;font-family:monospace;font-size:.8rem}
+@media(max-width:600px){.surface-shell{padding:14px}.surface-heading{align-items:flex-start}.surface-stage{height:300px}}
+.surface-mode-tag{display:inline-flex;align-items:center;white-space:nowrap;margin-left:auto;padding:7px 12px;border-radius:7px;border:1px solid #79b8b5;background:#20464c;color:#d0fff6;font-size:.85rem;font-weight:750;line-height:1.35;box-shadow:inset 0 0 0 1px #ffffff0d}
+.surface-mode-tag[data-state="smoothed"]{border-color:#b795e5;background:#442f61;color:#f1e3ff}
+
+.surface-guide{margin:8px 0 0;padding:0;border:0;border-radius:0;color:var(--muted);font-size:.8rem}
+.surface-guide summary{cursor:pointer}
+.surface-guide summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}

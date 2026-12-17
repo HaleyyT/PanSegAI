@@ -1,0 +1,23 @@
+{
+  "policy_version": "pansegdata_t2_duplicate_dependency_policy_candidate_v1",
+  "status": "READY_FOR_TEAM_FREEZE",
+  "scope": "PanSegData T2 formal primary MRI cohort",
+  "decision": "EXCLUDE_ALL_MEMBERS_OF_EXACT_IMAGE_DIFFERENT_MASK_GROUPS_FROM_PRIMARY_FORMAL_COHORT",
+  "rationale": [
+    "The three groups contain exactly duplicated decoded images but non-identical masks.",
+    "Keeping both would duplicate image evidence and provide conflicting supervision.",
+    "Selecting one annotation without an authoritative adjudication would be arbitrary.",
+    "Whole-group exclusion prevents role and fold leakage without using model outcomes."
+  ],
+  "groups": {
+    "PANSEG_T2_IMAGE_DUP_001": ["MCF_0039", "MCF_0040"],
+    "PANSEG_T2_IMAGE_DUP_002": ["MCF_0044", "MCF_0074"],
+    "PANSEG_T2_IMAGE_DUP_003": ["MCF_0067", "MCF_0090"]
+  },
+  "formal_primary_excluded_case_count": 6,
+  "retention_rule": "Retain raw files and provenance; excluded cases may be used only in a separately approved sensitivity analysis.",
+  "evidence": [
+    "reports/data_audit/pansegdata_t2/duplicate_mask_difference_v1.json",
+    "reports/data_audit/pansegdata_t2/independent_review/independent_duplicate_evidence_v1.json"
+  ]
+}

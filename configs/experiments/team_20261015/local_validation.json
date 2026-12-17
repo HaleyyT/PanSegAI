@@ -1,0 +1,47 @@
+[
+  {
+    "experiment": "CT_BOUNDARY15",
+    "test": "test_team.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "CT_FOCAL1",
+    "test": "test_team.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "CT_LS05",
+    "test": "test_team.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "MRI_BIAS15",
+    "test": "test_team.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "MRI_BIAS15",
+    "test": "test_local_inputs.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "MRI_BOUNDARY15",
+    "test": "test_team.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "MRI_BOUNDARY15",
+    "test": "test_local_inputs.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "MRI_LS05",
+    "test": "test_team.py",
+    "returncode": 0
+  },
+  {
+    "experiment": "MRI_LS05",
+    "test": "test_local_inputs.py",
+    "returncode": 0
+  }
+]

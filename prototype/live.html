@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="PanSegAI imaging studio: upload, configure, run and review pancreas segmentation.">
+<title>PanSegAI | Imaging Studio</title>
+<link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="surface.css">
+</head>
+<body>
+<header class="studio-header">
+<a class="brand-mark" href="#upload" aria-label="PanSegAI home">PanSeg<span>AI</span>
+<small>IMAGING STUDIO</small>
+</a>
+<div class="header-actions">
+<span class="research-tag">Research use only</span>
+<button id="themeToggle" class="button quiet" type="button" aria-pressed="true">Light mode</button>
+<button id="helpButton" class="button quiet" type="button" aria-label="Open help">?</button>
+</div>
+</header>
+<nav class="flow-nav" aria-label="Inference steps">
+<button type="button" data-step="upload"  aria-current="step">
+<span>01</span>Upload</button>
+<button type="button" data-step="configure" disabled >
+<span>02</span>Configure</button>
+<button type="button" data-step="run" disabled >
+<span>03</span>Run</button>
+<button type="button" data-step="review" disabled >
+<span>04</span>Review</button>
+</nav>
+<main class="studio-main">
+<form id="form" novalidate>
+<section data-panel="upload" id="inferenceSetup" class="upload-layout" aria-labelledby="upload-title">
+<div class="scan-hero">
+<div class="hero-aura" aria-hidden="true"></div>
+<p class="eyebrow"><span id="uploadModelScope">PANCREAS INTELLIGENCE / FOLD 02</span></p>
+<h1 id="upload-title" data-scroll-focus>Beyond the slice.<br><em>Into the unseen.</em></h1>
+<p class="intro"><span id="uploadIntro">Your CT. A new perspective.</span><br>Explore whole-pancreas segmentation, one volume at a time.</p>
+<div class="palette-picker" role="group" aria-label="Studio colour palette">
+<button type="button" data-palette="ion" aria-pressed="true"><i></i>Ion / cyan</button>
+<button type="button" data-palette="aurora" aria-pressed="false"><i></i>Aurora / lime</button>
+<button type="button" data-palette="solar" aria-pressed="false"><i></i>Solar / coral</button>
+<button type="button" id="motionToggle" aria-pressed="true">Motion on</button>
+</div>
+<div class="hologram" aria-hidden="true">
+<svg viewBox="0 0 800 260" fill="none">
+<defs><linearGradient id="organGlow"><stop stop-color="var(--accent)"/><stop offset="1" stop-color="var(--violet)"/></linearGradient><pattern id="scanGrid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" stroke="currentColor" stroke-opacity=".16"/></pattern><clipPath id="organClip"><path d="M140 126C138 86 179 66 215 91C247 115 250 88 290 99C347 117 390 95 444 80C512 61 544 105 597 85C640 69 680 94 677 114C671 141 620 119 591 145C552 181 516 147 468 160C407 181 358 145 318 165C272 184 254 151 226 168C183 203 147 180 155 155Z"/></clipPath></defs>
+<ellipse cx="400" cy="133" rx="365" ry="105" stroke="currentColor" stroke-opacity=".15"/>
+<ellipse cx="400" cy="133" rx="307" ry="79" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 10"/>
+<path d="M50 133H750M400 20V243" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="4 8"/>
+<g clip-path="url(#organClip)"><path d="M0 0H800V260H0Z" fill="url(#organGlow)" fill-opacity=".09"/><path d="M0 0H800V260H0Z" fill="url(#scanGrid)"/><path d="M130 141C241 100 251 151 324 135S423 123 480 110S562 132 690 98M140 158C237 123 286 181 350 151S470 148 514 125S602 148 684 114M143 121C237 80 251 129 324 113S423 101 480 88S562 110 690 76" stroke="url(#organGlow)" stroke-width="1.2"/><rect class="scan-beam" x="0" y="20" width="50" height="230" fill="url(#organGlow)" fill-opacity=".25"/></g>
+<path d="M140 126C138 86 179 66 215 91C247 115 250 88 290 99C347 117 390 95 444 80C512 61 544 105 597 85C640 69 680 94 677 114C671 141 620 119 591 145C552 181 516 147 468 160C407 181 358 145 318 165C272 184 254 151 226 168C183 203 147 180 155 155Z" stroke="url(#organGlow)" stroke-width="2"/>
+<circle cx="215" cy="126" r="4" fill="var(--accent)"/><path d="M215 126L170 44H92M589 112L655 201H724" stroke="url(#organGlow)" stroke-opacity=".6"/>
+</svg>
+<span class="art-label">PANCREAS / ABSTRACT STUDY</span><span class="art-coordinate">VOLUME → INSIGHT</span>
+</div>
+<a class="scroll-cue" href="#scan-upload">Bring your scan into focus <span>↓</span></a>
+</div>
+<div class="upload-station" id="scan-upload">
+<div class="station-heading" data-scroll-focus><p class="eyebrow">01 / THE STARTING POINT</p><h2>A whole new<br><em>point of view.</em></h2><p>Choose a scan. We’ll take it from here.</p></div>
+<div class="field">
+<label for="modality">Scan modality</label>
+<select id="modality" name="modality"><option value="CT">CT</option><option value="MRI_T2">MRI · T2</option></select>
+<p class="field-help" id="modalityHelp">Choose the modality that matches your scan.</p>
+</div>
+<div class="upload-zone" id="imageControl">
+
+<div class="upload-symbol" aria-hidden="true">↥</div>
+<label for="image"><strong id="imageLabel">Open your CT volume</strong><span id="imageName">Choose .nii or .nii.gz</span></label>
+<input id="image" name="image" type="file" required aria-describedby="imageHelp">
+<p id="imageHelp">Choose .nii or .nii.gz. Other file types won’t be accepted. 3D CT in Hounsfield units only; DICOM, MRI and 4D scans are not supported.</p>
+</div>
+<div class="reference-zone" id="referenceControl">
+<label for="reference">Add a reference mask <span class="muted">optional</span></label>
+<input id="reference" name="reference" type="file" aria-describedby="referenceHelp">
+<span id="referenceName" class="file-caption">No reference chosen</span>
+<p id="referenceHelp">Same scan and geometry. Labels 0/1/2 or binary whole pancreas. Without a reference, prediction measurements still appear; comparison scores show Not evaluated.</p>
+</div>
+<div class="upload-actions"><button type="button" id="nextConfigure" class="button primary" disabled>Configure your run <span>→</span></button><span id="uploadSelection" class="muted">Choose a CT to continue</span></div>
+<details class="saved-drawer">
+<summary>Continue with a saved result <span>↗</span>
+</summary>
+<p>Restoring does not run the model again.</p>
+<label for="savedResult">Available results</label>
+<select id="savedResult">
+<option value="">Loading saved results…</option>
+</select>
+<button id="restoreResult" type="button" class="button secondary" disabled>Open saved result</button>
+</details>
+</div>
+<div class="focus-story" data-scroll-focus><p class="eyebrow">FROM VOLUME TO UNDERSTANDING</p><h2>Look closer.<br><em>Stay curious.</em></h2><p>Browse every axial slice. Explore the predicted mask.<br>Compare with a reference when you have one.</p><span class="story-footnote">RESEARCH USE ONLY · NOT A CLINICAL SERVICE</span></div>
+</section>
+<section data-panel="configure" hidden class="configure-page" aria-labelledby="configure-title">
+<div class="step-heading">
+<p class="eyebrow">MAKE THE RUN YOURS</p>
+<h1 id="configure-title">A clear choice.<br>
+<em>No hidden settings.</em>
+</h1>
+<p class="intro" id="selectedFileSummary">
+</p>
+</div>
+<div class="config-layout">
+<div class="config-main">
+<div class="section-heading">
+<span class="section-number">01</span>
+<h2>Choose how to run</h2>
+</div>
+<div class="field tta-field">
+<label for="tta">Inference setting</label>
+<select id="tta" name="tta" aria-describedby="ttaHelp" disabled>
+<option value="false">Faster · augmentation off</option>
+<option value="true">Full augmentation · slower</option>
+</select>
+<p id="ttaHelp" class="field-help">Checking server default…</p>
+</div>
+<div id="totalsegSettings" class="field" hidden>
+<label for="totalsegFast">TotalSegmentator resolution</label>
+<select id="totalsegFast" name="totalseg_fast"><option value="false">Standard · finer resolution</option><option value="true">Fast · coarser resolution</option></select>
+<p class="field-help">Fast mode reduces computation at lower resolution and may lose detail. Uses upstream CT weights and a coarse pancreas-region crop. First run may download weights. Timing depends on your device.</p>
+</div>
+<div class="tradeoff-comparison">
+<div class="speed-example">
+<span>FASTER · TTA OFF</span>
+<strong>5m <small>15s</small>
+</strong>
+<p>Dice <b>0.7740</b> · HD95 10.03 mm</p>
+</div>
+<div class="quality-example">
+<span>FULL AUGMENTATION</span>
+<strong>29m <small>48s</small>
+</strong>
+<p>Dice <b>0.7863</b> · HD95 9.28 mm</p>
+</div>
+</div>
+<p class="comparison-note">Measured on one held-out CT, pancreas_004, with fold 2 on a GTX 1650. Faster mode lost 1.23 Dice percentage points and added 0.75 mm HD95. This is not an average or a timing guarantee. Both settings use the same checkpoint.</p>
+<div class="section-heading">
+<span class="section-number">02</span>
+<h2>Identify the input</h2>
+</div>
+<div class="form-grid">
+<div class="field">
+<label for="uploadMode">Upload mode</label>
+<select id="uploadMode" name="mode">
+<option value="general">General CT upload</option>
+<option value="verified">Verified held-out evaluation</option>
+</select>
+<p class="field-help">General uploads do not prove unseen status. Verified mode checks frozen source identity and fold membership.</p>
+</div>
+<div class="field">
+<label for="case">Case label</label>
+<input id="case" name="case_id" value="scan" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" required aria-describedby="caseHelp">
+<p class="field-help" id="caseHelp">A display label, not proof of dataset membership or unseen status.</p>
+</div>
+</div>
+<p class="boundary-note">Use eligible development scans for preparation, not locked internal-test or external evaluation cases.</p>
+</div>
+<aside class="config-aside">
+<p class="eyebrow">YOUR MODEL</p>
+<h2 id="modelHeading">nnU-Net</h2>
+<span class="model-chip" id="modelBinding">CT · fold 2 · frozen checkpoint</span>
+<p>Whole-pancreas segmentation. Model availability depends on the selected modality.</p>
+<div class="field">
+<label for="model">Model</label>
+<select id="model" name="model" disabled aria-describedby="modelHelp">
+<option value="nnunet">nnU-Net · checking availability</option>
+</select>
+<p class="field-help" id="modelHelp" role="status">Checking model availability…</p>
+</div>
+<div class="field">
+<label for="inferenceStrategy">Inference strategy</label>
+<select id="inferenceStrategy" name="inference_strategy"><option value="single">Single model · faster</option><option value="ensemble">Three-fold ensemble · more computation</option></select>
+<p class="field-help" id="strategyHelp">Single model is the CPU default. Ensemble accuracy benefit is not yet established.</p>
+</div>
+<div class="field">
+<label for="device">Execution device</label>
+<select id="device" name="device" disabled>
+<option value="auto">Auto</option>
+</select>
+<p class="field-help">Checking server hardware…</p>
+</div>
+<div class="config-actions">
+<button type="submit" id="run" class="button primary" disabled>Run segmentation <span>↗</span>
+</button>
+<button type="button" id="backUpload" class="button quiet">← Back to upload</button>
+</div>
+</aside>
+</div>
+</section>
+<section data-panel="run" hidden class="running-page" aria-labelledby="running-title">
+<div id="loadingPanel" hidden role="status">
+<p class="eyebrow">YOUR SCAN IS BEING PROCESSED</p>
+<div class="running-orbit" aria-hidden="true">
+<span>◎</span>
+</div>
+<h1 id="running-title">Let the model have a look.</h1>
+<p id="runningSummary" class="intro">
+</p>
+<p id="loadingStatus" class="elapsed">Waiting for server…</p>
+<button type="button" id="cancelRun" class="button secondary" disabled>Waiting for upload…</button>
+<p id="cancelStatus" role="status"></p>
+<p class="running-note">Keep this tab open. Progress by stage is unavailable, so no percentage is estimated. Closing this page does not cancel server work.</p>
+</div>
+</section>
+</form>
+<section data-panel="review" hidden class="review-page" aria-labelledby="segmentation-title">
+<div class="review-heading">
+<div>
+<p class="eyebrow">EXPLORE THE RESULT</p>
+<h1 id="segmentation-title">Your scan, in focus.</h1>
+<p id="resultBadge" class="result-state">NO RESULT LOADED</p>
+</div>
+<button id="focusRunButton" class="button secondary" type="button">New scan <span>＋</span>
+</button>
+</div>
+<div class="review-context">
+<span id="topDataset">Not established</span>
+<span id="topExposure">Not established</span>
+<span id="topModel">Standard nnU-Net / Fold 2</span>
+</div>
+<div class="review-layout">
+<div class="viewer-column">
+<section class="viewer-shell" aria-label="Scan slice viewer">
+<div class="viewer-toolbar">
+<span id="viewerSubtitle">No CT loaded</span>
+<div class="viewer-tools">
+<button class="viewer-tool" data-viewer-action="window" type="button" aria-label="Display intensity window">◐</button>
+<button class="viewer-tool" data-viewer-action="zoom" type="button" aria-label="Zoom">＋</button>
+<button class="viewer-tool" data-viewer-action="crosshair" type="button" aria-label="Toggle crosshair">┼</button>
+<button class="viewer-tool" data-viewer-action="reset" type="button" aria-label="Reset viewer">↺</button>
+<button class="viewer-tool" data-viewer-action="fullscreen" type="button" aria-label="Full screen viewer">⛶</button>
+</div>
+</div>
+<div class="viewer-stage" id="viewerStage">
+<div class="image-frame" id="imageFrame">
+<img id="viewerBase" hidden alt="No CT loaded">
+<img id="viewerReference" hidden alt="Reference mask">
+<img id="viewerOverlay" hidden alt="Predicted whole-pancreas mask">
+</div>
+<div class="viewer-hud">
+<span>R · screen left / L · screen right</span>
+<span id="displayWindow">WINDOW 40 / 400 HU</span>
+</div>
+<div id="viewerLegend" class="viewer-legend" aria-label="Segmentation legend">
+<span class="legend-row">
+<i class="swatch prediction">
+</i>Prediction</span>
+<span class="legend-row">
+<i class="swatch reference">
+</i>Reference</span>
+</div>
+</div>
+</section>
+<section class="slice-controls" aria-label="Slice navigation and overlays">
+<div class="slice-topline">
+<div class="slice-buttons">
+<button id="previousSlice" type="button" class="button quiet" disabled aria-label="Previous slice">←</button>
+<button id="nextSlice" type="button" class="button quiet" disabled aria-label="Next slice">→</button>
+</div>
+<span>Slice <strong id="sliceValue">—</strong> / <span id="sliceTotal">—</span>
+</span>
+</div>
+<input id="sliceSlider" type="range" min="1" max="1" value="1" aria-label="Select axial slice" disabled>
+<div class="range-markers">
+<span>—</span>
+<span>Predicted foreground by slice</span>
+<span>—</span>
+</div>
+<div class="profile" id="profile" role="group" aria-label="Predicted foreground area by slice">
+</div>
+<div class="overlay-controls">
+<label>
+<input id="showPrediction" type="checkbox" checked disabled>
+<i class="swatch prediction">
+</i>Prediction</label>
+<label>
+<input id="showReference" type="checkbox" checked disabled>
+<i class="swatch reference">
+</i>Reference</label>
+<label class="opacity-control">Opacity <input id="maskOpacity" type="range" min="0" max="100" value="42" disabled>
+<span id="overlayState">42% opacity</span>
+</label>
+</div>
+</section>
+<section class="surface-shell" data-surface-viewer aria-labelledby="surface-title">
+  <div class="surface-heading">
+    <div class="surface-title-row">
+      <h2 id="surface-title">3D prediction</h2>
+      <span class="surface-mode-tag" data-surface-mode aria-live="polite" hidden>Original surface</span>
+      <button type="button" class="button secondary" data-surface-load disabled>Load 3D view</button>
+    </div>
+    <p>Explore the whole mask in physical space.</p>
+  </div>
+  <div class="surface-stage" data-surface-stage hidden>
+    <canvas data-surface-canvas tabindex="0" aria-label="3D predicted mask. Drag to rotate; arrow keys rotate, plus and minus zoom, Home resets."></canvas>
+    <canvas class="surface-axes" data-surface-axes width="120" height="120" aria-hidden="true"></canvas>
+    <span class="surface-coordinate">RAS · physical space</span>
+  </div>
+  <div class="surface-controls" data-surface-controls hidden role="group" aria-label="3D camera controls">
+    <label><input type="checkbox" data-surface-smooth> Smooth display</label>
+    <button type="button" class="button quiet" data-surface-action="left" aria-label="Rotate 3D mask left">←</button>
+    <button type="button" class="button quiet" data-surface-action="right" aria-label="Rotate 3D mask right">→</button>
+    <button type="button" class="button quiet" data-surface-action="up" aria-label="Rotate 3D mask up">↑</button>
+    <button type="button" class="button quiet" data-surface-action="down" aria-label="Rotate 3D mask down">↓</button>
+    <button type="button" class="button quiet" data-surface-action="in" aria-label="Zoom 3D mask in">＋</button>
+    <button type="button" class="button quiet" data-surface-action="out" aria-label="Zoom 3D mask out">−</button>
+    <button type="button" class="button quiet" data-surface-action="front">Anterior</button>
+    <button type="button" class="button quiet" data-surface-action="reset">Reset view</button>
+  </div>
+  <div class="surface-footer">
+    <p data-surface-status role="status" aria-live="polite">Run inference or open a saved result to view its mask in 3D.</p>
+    <details class="surface-guide"><summary>3D controls and display notes</summary>
+    <p class="surface-help" data-surface-help hidden>Drag to rotate · scroll to zoom · keyboard controls available when the view is focused.</p>
+    <p class="surface-note">Prediction surface only; use the slices to compare with the scan or reference. Every component is retained. Optional smoothing affects only the displayed surface; the downloaded mask and its measurements are unchanged.</p>
+    </details>
+    <a class="text-link" data-surface-download hidden download="pansegai-3d.html">Download offline 3D view</a>
+  </div>
+</section>
+
+</div>
+<aside class="result-summary">
+<section aria-label="Three-dimensional predicted surface">
+<h2>3D surface</h2>
+<p>Rotate the saved prediction in physical image coordinates.</p>
+<a id="surface3dLink" class="button secondary" hidden target="_blank" rel="noopener">Open 3D view</a>
+<a id="surfaceMeshLink" hidden download>Download surface mesh</a>
+</section>
+<p class="eyebrow" id="metricState">No result</p>
+<h2 id="headlineLabel">Overlap with reference</h2>
+<div class="headline-score">
+<strong id="headlineMetric">Not evaluated</strong>
+<span id="headlineMetricUnit">Dice</span>
+</div>
+<div class="data-row" id="diceComparisonRow">
+<span>Dice overlap</span>
+<strong id="dice">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Boundary distance · HD95</span>
+<strong id="hd95">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Precision</span>
+<strong id="precision">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Intersection over union</span>
+<strong id="iou">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Predicted volume</span>
+<strong id="predictionVolume">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Foreground voxels</span>
+<strong id="voxels">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Connected components</span>
+<strong id="components">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Total runtime</span>
+<strong id="runtime">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Inference setting</span>
+<strong id="runTta">Not evaluated</strong>
+</div>
+<p id="percentile" class="result-note">Prediction measurements remain available without a reference.</p>
+<div id="sliceInsight" hidden>
+</div>
+<a id="maskDownload" class="button primary" download="prediction.nii.gz" hidden>Download prediction <span>↓</span>
+</a>
+<button id="exportButton" class="button secondary" type="button" disabled>Open evidence report ↗</button>
+<a id="metadataDownload" class="text-link" download="prediction.json" hidden>Download run metadata</a>
+</aside>
+</div>
+<details class="run-details">
+<summary>Scan, model & detailed measurements <span>＋</span>
+</summary>
+<div class="detail-grid">
+<section>
+<h3>Source & identity</h3>
+<div class="data-row">
+<span>Case</span>
+<strong id="metadataCase">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Dataset</span>
+<strong id="metadataDataset">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Training exposure</span>
+<strong id="metadataExposure">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Spacing</span>
+<strong id="scanSpacing">Not evaluated</strong>
+</div>
+<p>Canonical RAS orientation · scan</p>
+</section>
+<section>
+<h3>Model & execution</h3>
+<div class="data-row">
+<span>Selected model</span>
+<strong id="selectedLane">Standard nnU-Net · fold 2</strong>
+</div>
+<div class="data-row">
+<span>Checkpoint</span>
+<strong id="runCheckpoint">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Device</span>
+<strong id="runDevice">Not evaluated</strong>
+</div>
+<p id="runTarget">Whole pancreas includes tumour.</p>
+</section>
+<section>
+<h3>Volume & errors</h3>
+<div class="data-row">
+<span>Reference volume</span>
+<strong id="referenceVolume">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Volume error</span>
+<strong id="volumeError">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Error volume</span>
+<strong id="errorVolume">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Largest false-positive region</span>
+<strong id="largestFp">Not evaluated</strong>
+</div>
+<div class="data-row">
+<span>Largest false-negative region</span>
+<strong id="largestFn">Not evaluated</strong>
+</div>
+</section>
+</div>
+</details>
+</section>
+<div id="health" class="preflight preview" role="status">
+<span class="health-dot">
+</span>
+<span id="healthText">Checking model availability…</span>
+</div>
+</main>
+<footer class="studio-footer">
+<span>Research use only. Not a clinical service.</span>
+<span>Whole-pancreas segmentation · recorded model provenance</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite">
+</div>
+<script src="surface.js?v=20261028candidate"></script>
+<script src="live.js">
+</script>
+</body>
+</html>

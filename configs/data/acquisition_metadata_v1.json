@@ -1,0 +1,45 @@
+{
+  "schema_version": "acquisition_metadata_v1",
+  "purpose": "Cross-dataset audit metadata for descriptive domain characterisation; never a substitute for source-verified case linkage.",
+  "required_fields": [
+    "dataset_id",
+    "case_id",
+    "modality",
+    "sequence",
+    "source_center_raw",
+    "analysis_center",
+    "center_mapping_status",
+    "center_mapping_version",
+    "manufacturer_raw",
+    "manufacturer_normalized",
+    "scanner_model",
+    "magnet_strength_t",
+    "magnet_strength_evidence",
+    "metadata_source_reference",
+    "metadata_linkage_status",
+    "missingness"
+  ],
+  "allowed_center_mapping_status": [
+    "NOT_REQUIRED",
+    "SOURCE_VERIFIED",
+    "MAPPED_VERIFIED",
+    "UNMAPPED",
+    "EXCLUDED_BY_SOURCE_MAPPING",
+    "UNKNOWN"
+  ],
+  "allowed_metadata_linkage_status": [
+    "CASE_LEVEL_VERIFIED",
+    "DATASET_LEVEL_ONLY",
+    "SOURCE_METADATA_UNJOINED",
+    "NOT_AVAILABLE"
+  ],
+  "allowed_magnet_strength_evidence": [
+    "DICOM_OR_SOURCE_CASE_LEVEL",
+    "SOURCE_DATASET_LEVEL",
+    "MODEL_NAME_INFERENCE_UNVERIFIED",
+    "NOT_APPLICABLE_CT",
+    "NOT_AVAILABLE"
+  ],
+  "privacy_rule": "Do not copy date of birth, acquisition date, or other direct identifiers into project manifests or reports. Record a missingness reason instead.",
+  "analysis_rule": "Original values are retained for provenance. Normalized or mapped values are used only for descriptive subgroup summaries after linkage status is CASE_LEVEL_VERIFIED."
+}

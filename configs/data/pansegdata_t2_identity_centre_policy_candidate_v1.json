@@ -1,0 +1,28 @@
+{
+  "policy_version": "pansegdata_t2_identity_centre_policy_candidate_v1",
+  "status": "READY_FOR_TEAM_FREEZE",
+  "scope": "T2-only PanSegData experiment",
+  "patient_or_group_rule": "Treat each released T2 case as one split unit except exact-image duplicate groups, whose members share one dependency group. This is restricted to the T2-only experiment and must not be used to join T1 and T2 by released filename.",
+  "support": "The paper reports 382 T2 scans and T2 patient counts summing to 382. Exact-image dependencies discovered by audit override the per-case rule.",
+  "centre_crosswalk": {
+    "AHN": "Allegheny Health Network",
+    "CAD": "Mayo Clinic Florida",
+    "MCF": "Mayo Clinic Florida",
+    "MCA": "Mayo Clinic Arizona",
+    "Northwestern": "Northwestern University",
+    "NWU": "Northwestern University",
+    "NYU": "New York University"
+  },
+  "centre_reconciliation_support": "The 131 included CAD rows plus 19 included MCF rows equal the paper's 150-case Mayo Clinic Florida T2 total; all are released with MCF prefixes.",
+  "missing_metadata_policy": {
+    "cases": ["NYU_0064", "NYU_0070", "NYU_0141", "NYU_0153"],
+    "centre": "New York University, supported by the unique source mapping and NYU source prefix",
+    "scanner_field_strength_age_sex": "UNKNOWN; do not impute",
+    "eligibility_effect": "Retain with documented missingness; unknown acquisition/demographic fields are not segmentation-integrity failures."
+  },
+  "evidence": [
+    "https://arxiv.org/html/2405.12367#S3.SS2",
+    "reports/data_audit/pansegdata_t2/metadata_reconciliation_v1.csv",
+    "reports/data_audit/pansegdata_t2/dataset_summary_v1.json"
+  ]
+}

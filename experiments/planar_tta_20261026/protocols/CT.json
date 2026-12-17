@@ -1,0 +1,81 @@
+{
+  "experiment": "pansegai_ct_tta_planar_fold0_v1",
+  "status": "PROSPECTIVE_INFERENCE_ONLY_RESEARCH",
+  "registered_utc": "2026-10-26T03:01:26.093327+00:00",
+  "source_commit": "1fc37ff4c212b9d287754bc978d8772bbce2dd0b",
+  "fold": 0,
+  "validation_cases": 75,
+  "completed_epochs": 200,
+  "training_started": false,
+  "protected_cases_used": 0,
+  "control_axes": [
+    0,
+    1,
+    2
+  ],
+  "candidate_axes": [
+    1,
+    2
+  ],
+  "axis_definition": "Model coordinates after the frozen plans transpose; require unique coarse planned axis0 (>1.5 times both others), otherwise abort without an axis search. Native NIfTI axis names are not assumed.",
+  "candidate_change": "Only omit model-axis0 flips from test-time mirroring. Same exact trained checkpoint, DEV cases, native export, Gaussian weighting and tile step0.5; no cleanup. Recompute both arms in one pinned runtime.",
+  "hypothesis": "Reducing coarse-axis reflection averaging may reduce inference sensitivity in anisotropic volumes. This is a hypothesis; loss-study failures do not establish its cause or promise a gain.",
+  "clinical_claim": false,
+  "promotion": "Original per-modality screen retained; a pass requires separate confirmation on other development folds, then reviewed promotion. This late-cycle study does not revise a frozen release using protected outcomes.",
+  "selection_cutoff_policy": "The previous25October20:00Sydney planned freeze has passed. This is explicitly later research; no backdated registration or automatic demo promotion.",
+  "checkpoint_sha256": "dacddb3ebbd070f3832f2a8c806f3921eeccadf0eae0f52632e5d6d2ab637a9d",
+  "checkpoint_path_suffix": "control/checkpoint_final.pth",
+  "trainer_name": "nnUNetTrainer_PanSegAIBudget200",
+  "validation_method_sha256": "2bd52ada76cd3185a9b5a35060e35e136131027cadad568b0682620bcfd4aedb",
+  "packages": {
+    "nnunetv2": "2.8.1",
+    "torch": "2.10.0+cu128",
+    "numpy": "2.0.2",
+    "scipy": "1.16.3",
+    "nibabel": "5.4.2",
+    "blosc2": "4.1.2",
+    "batchgenerators": "0.25.3",
+    "batchgeneratorsv2": "0.3.5",
+    "dynamic-network-architectures": "0.4.4",
+    "imagecodecs": "2026.3.6",
+    "acvl-utils": "0.2.6"
+  },
+  "anchor_hashes": {},
+  "gate_scope": "Original development screen retained unchanged; inference-only pilot, not clinical or external evidence.",
+  "gate": {
+    "complete_exact_75_case_accounting": true,
+    "nonfinite_or_missing_endpoint": "NOT_EVALUABLE; retain failure, no exclusion",
+    "mean_dice_change_min": 0.005,
+    "mean_recall_change_min": 0.005,
+    "mean_false_positive_volume_ml_change_max": 0,
+    "mean_hd95_mm_change_max": 0,
+    "fixed_low_recall_group_mean_recall_change_min": 0
+  },
+  "fixed_low_recall_group": {
+    "threshold": 0.8343601776714746,
+    "ids": [
+      "pancreas_028",
+      "pancreas_029",
+      "pancreas_032",
+      "pancreas_052",
+      "pancreas_071",
+      "pancreas_083",
+      "pancreas_088",
+      "pancreas_094",
+      "pancreas_103",
+      "pancreas_107",
+      "pancreas_135",
+      "pancreas_145",
+      "pancreas_159",
+      "pancreas_218",
+      "pancreas_354",
+      "pancreas_357",
+      "pancreas_360",
+      "pancreas_393",
+      "pancreas_404"
+    ],
+    "definition": "baseline fold-0 Budget200 lower recall quartile, fixed before candidate outputs"
+  },
+  "initial_state_sha256": "964146e46f1bfd265cb4273b452e31c85a90f1654f70aa4dcc6b58f23ccdcab7",
+  "training_payload_inventory_sha256": "6368b7cff73622f8a61da905823494660ecc65d286f08dc44066a3404f388cca"
+}

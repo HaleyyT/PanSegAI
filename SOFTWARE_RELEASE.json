@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "software_version": "0.3.8",
+  "source_commit": "0868a6363b635ccc78fef502bc9ebca6698b126f",
+  "asset_version": "client-assets-20261028.1",
+  "asset_manifest_sha256": "9219659887be6db068c05084c81939fadead6f03aaf074a79e42e59fa28e84ef",
+  "asset_download": null,
+  "distribution": "Public portfolio source snapshot. Trained weights and medical demonstration assets are not distributed.",
+  "existing_small_repository_demo_fixtures": [
+    "prototype/assets/ct_scan.nii.gz",
+    "prototype/assets/pancreas_mask.nii.gz"
+  ],
+  "private_final_models_or_new_clinical_demo_volumes_included": false,
+  "source_files": 486,
+  "archival_research_reports_figures_lecture_material_excluded": true,
+  "full_client_acceptance": false,
+  "instructions": "docs/GETTING_STARTED.md",
+  "source_branch": "client-qa-suite-20261029"
+}

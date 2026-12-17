@@ -1,0 +1,46 @@
+{
+  "protocol_version": "pansegai_mri_t2_approved_split_v1",
+  "status": "FROZEN",
+  "approval_owner": "Haley",
+  "approval_date": "2026-10-06",
+  "approval_basis": "Explicit approval in project chat to adopt the recommended screening-based preprocessing strategy and exclude invalid, duplicate and unresolved-centre cases.",
+  "review_scope": "Eligibility-policy adoption of documented automatic/visual screening. NOT a claim of completed clinical annotation adjudication or independent human review of every case.",
+  "dataset": "PanSegData T2 only",
+  "seed": 2026,
+  "locked_fraction": 0.2,
+  "fold_count": 3,
+  "dataset_id": 902,
+  "trainer": "nnUNetTrainer_100epochs",
+  "epochs": 100,
+  "nnunet_version": "2.8.1",
+  "configuration": "3d_fullres",
+  "preprocessing_workers": 2,
+  "preprocessing_timeout_seconds": 10800,
+  "training_timeout_seconds": 30600,
+  "eligibility": {
+    "require_supported_canonical_centre": true,
+    "exclude_invalid_pairs": true,
+    "exclude_all_exact_image_duplicate_group_members": true,
+    "retain_missing_scanner_metadata_if_centre_supported": true,
+    "retain_valid_difficult_cases_with_flags": true
+  },
+  "split_design": "Deterministic centre-stratified dependency-group allocation; approximately 20% of groups per centre locked, remaining groups balanced across three folds. No model outcomes used.",
+  "patient_identity_limitation": "Released T2 cases are treated as distinct patients based on the source's T2 patient counts, overridden by observed dependency groups. Released identifiers do not independently prove absence of undisclosed repeated patients. This rule cannot join T1/T2 or establish external patient independence.",
+  "preprocessing": {
+    "channel": "T2",
+    "mapping": {"0": 0, "1": 1},
+    "normalisation": "nnU-Net planned per-case MRI ZScoreNormalization",
+    "spacing": "nnU-Net development-only plan, inspect anisotropy handling",
+    "cropping": "nnU-Net image-derived nonzero cropping, never ground-truth pancreas cropping",
+    "additional_mask_cleaning": false,
+    "n4_denoising_histogram_matching_clahe": false,
+    "planning_scope": "Shared development-only plan; not strictly fold-isolated planning",
+    "locked_external_use": "Frozen inference only; no planning, training or tuning"
+  },
+  "source_evidence": [
+    "docs/decisions/PanSegAI_MRI_Multicentre_Generalisation_Protocol_v1.md",
+    "docs/decisions/PanSegData_T2_Automated_QC_Closure_v1.md",
+    "configs/data/pansegdata_t2_identity_centre_policy_candidate_v1.json",
+    "reports/data_audit/pansegdata_t2/automated_qc_review_v1/final_decisions/cohort_qc_dispositions_v1.csv"
+  ]
+}

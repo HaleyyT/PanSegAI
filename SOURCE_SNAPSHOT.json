@@ -1,0 +1,19 @@
+{
+  "snapshot": "Public portfolio source derived from submitted Windows build 6",
+  "source_tag": "v0.3.8-windows.0.5.0-build6.20261103",
+  "source_commit": "0c055118601dd16bf6187965892cd17c2cfe95ea",
+  "runtime_source_modules": 82,
+  "all_runtime_source_module_bytes_unchanged": true,
+  "original_pyproject_source_license": "MIT; PanSegAI contributors",
+  "public_local_checks": {
+    "python": "3.11.16",
+    "unit_acceptance_passed": 828,
+    "native_windows_skipped": 9,
+    "deselected_gpu_or_controlled_assets": 2,
+    "node_test_files_passed": 6,
+    "synthetic_review_generated": true,
+    "new_trained_model_inference": false,
+    "medical_data_or_weights_distributed": false
+  },
+  "scope": "Fresh local source-snapshot checks. GitHub Actions has its own subsequent run; controlled research tests and original client acceptance remain separate."
+}

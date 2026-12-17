@@ -1,0 +1,446 @@
+{
+  "display_date": "6 November 2026",
+  "research": [
+    {
+      "key": "ct_locked",
+      "label": "Internal CT",
+      "short_label": "Internal CT",
+      "modality": "CT",
+      "reference": "Pancreas\u2013tumour union",
+      "n": 56,
+      "nnunet": {
+        "mean_dice": 0.843912029532876,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.496075392171403,
+        "hd95_defined_n": 56
+      },
+      "comparator": {
+        "mean_dice": 0.7863719753213733,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.582060919688634,
+        "hd95_defined_n": 56
+      },
+      "delta": 0.057540054211502815,
+      "paired_ci": [
+        0.036546103489340696,
+        0.07939761761523287
+      ],
+      "ci_kind": "conditional",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Original conditional group-paired bootstrap, fixed fitted models and observed cases/groups.",
+      "execution_qualification": "Complete saved accounting; consult the source version and controlled audit for execution provenance."
+    },
+    {
+      "key": "ct_amos",
+      "label": "AMOS CT",
+      "short_label": "AMOS CT",
+      "modality": "CT",
+      "reference": "AMOS pancreas annotation",
+      "n": 260,
+      "nnunet": {
+        "mean_dice": 0.6639003665709066,
+        "empty": 17,
+        "nonempty_zero": 9,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 19.091002690074674,
+        "hd95_defined_n": 243
+      },
+      "comparator": {
+        "mean_dice": 0.8127445182920928,
+        "empty": 0,
+        "nonempty_zero": 1,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.085778713046677,
+        "hd95_defined_n": 260
+      },
+      "delta": -0.14884415172118617,
+      "paired_ci": null,
+      "ci_kind": "descriptive",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Primary profile descriptive; no confidence interval.",
+      "execution_qualification": "223 scored baseline predictions reused; 37 previously unknown histories retained; four authorised continuation budgets. Baseline S1 Internet-OFF/S3 image and comparator TS2/3 image deviations UNWAIVED."
+    },
+    {
+      "key": "ct_cptac42_primary_union",
+      "label": "CPTAC-PDA CT union",
+      "short_label": "CPTAC CT \u00b7 union",
+      "modality": "CT",
+      "reference": "Pancreas\u2013tumour union",
+      "n": 42,
+      "nnunet": {
+        "mean_dice": 0.8203478592901909,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.334996006040867,
+        "hd95_defined_n": 42
+      },
+      "comparator": {
+        "mean_dice": 0.7616723026250712,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 9.842684702429558,
+        "hd95_defined_n": 42
+      },
+      "delta": 0.05867555666511996,
+      "paired_ci": null,
+      "ci_kind": "descriptive",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Primary profile descriptive; no confidence interval.",
+      "execution_qualification": "Complete saved accounting; consult the source version and controlled audit for execution provenance."
+    },
+    {
+      "key": "ct_cptac42_secondary_pancreas",
+      "label": "CPTAC-PDA CT gland only",
+      "short_label": "CPTAC CT \u00b7 gland only",
+      "modality": "CT",
+      "reference": "Pancreas only; same 42 predictions",
+      "n": 42,
+      "nnunet": {
+        "mean_dice": 0.8128881264049268,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.327980822079881,
+        "hd95_defined_n": 42
+      },
+      "comparator": {
+        "mean_dice": 0.7619378073654197,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 9.517996046202986,
+        "hd95_defined_n": 42
+      },
+      "delta": 0.05095031903950723,
+      "paired_ci": null,
+      "ci_kind": "descriptive",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Primary profile descriptive; no confidence interval.",
+      "execution_qualification": "Complete saved accounting; consult the source version and controlled audit for execution provenance."
+    },
+    {
+      "key": "mri_locked",
+      "label": "Internal T2 MRI",
+      "short_label": "Internal T2 MRI",
+      "modality": "MRI",
+      "reference": "Binary pancreas",
+      "n": 76,
+      "nnunet": {
+        "mean_dice": 0.8370480636911569,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.731141509638079,
+        "hd95_defined_n": 76
+      },
+      "comparator": {
+        "mean_dice": 0.309565334620768,
+        "empty": 11,
+        "nonempty_zero": 1,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 41.27409926307909,
+        "hd95_defined_n": 65
+      },
+      "delta": 0.527482729070389,
+      "paired_ci": [
+        0.48860968291563794,
+        0.5653329880145619
+      ],
+      "ci_kind": "conditional",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Original conditional group-paired bootstrap, fixed fitted models and observed cases/groups.",
+      "execution_qualification": "Complete saved accounting; consult the source version and controlled audit for execution provenance."
+    },
+    {
+      "key": "mri_cystx",
+      "label": "Cyst-X T2 MRI",
+      "short_label": "Cyst-X T2 MRI",
+      "modality": "MRI",
+      "reference": "Source-defined T2 pancreas",
+      "n": 173,
+      "nnunet": {
+        "mean_dice": 0.8860254172643253,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 6.9658206077083245,
+        "hd95_defined_n": 173
+      },
+      "comparator": {
+        "mean_dice": 0.4313654305418834,
+        "empty": 2,
+        "nonempty_zero": 1,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 31.67551531447366,
+        "hd95_defined_n": 171
+      },
+      "delta": 0.4546599867224418,
+      "paired_ci": [
+        0.4278732549828778,
+        0.4837176531865813
+      ],
+      "ci_kind": "conditional",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Original conditional group-paired bootstrap, fixed fitted models and observed cases/groups.",
+      "execution_qualification": "Comparator runtime-image deviation UNWAIVED; strict original-runtime compliance false."
+    },
+    {
+      "key": "mri_amos",
+      "label": "AMOS MRI stress test",
+      "short_label": "AMOS MRI",
+      "modality": "MRI",
+      "reference": "AMOS label 10 \u2192 binary pancreas",
+      "n": 51,
+      "nnunet": {
+        "mean_dice": 0.0,
+        "empty": 22,
+        "nonempty_zero": 29,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 142.2002086951131,
+        "hd95_defined_n": 29
+      },
+      "comparator": {
+        "mean_dice": 0.755473826984817,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 9.150558272025709,
+        "hd95_defined_n": 51
+      },
+      "delta": -0.755473826984817,
+      "paired_ci": null,
+      "ci_kind": "descriptive",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Primary profile descriptive; no confidence interval.",
+      "execution_qualification": "Comparator runtime-image deviation UNWAIVED; strict original-runtime compliance false."
+    },
+    {
+      "key": "mri_pedpanseg",
+      "label": "PedPanSeg paediatric T2 MRI",
+      "short_label": "PedPanSeg T2 MRI",
+      "modality": "MRI",
+      "reference": "Binary pancreas; 28 controls / 28 pancreatitis",
+      "n": 56,
+      "nnunet": {
+        "mean_dice": 0.7335933578498574,
+        "empty": 2,
+        "nonempty_zero": 1,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 13.462894018811081,
+        "hd95_defined_n": 54
+      },
+      "comparator": {
+        "mean_dice": 0.3688468311981174,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 25.336222303695763,
+        "hd95_defined_n": 56
+      },
+      "delta": 0.36474652665174007,
+      "paired_ci": [
+        0.28650752754387654,
+        0.4353295361903058
+      ],
+      "ci_kind": "exploratory",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Primary descriptive; supplementary exploratory within-stratum case-paired percentile bootstrap, 10000 draws, seed 20261104; fixed 28/28 balance, one centre, released-case independence assumed and patient independence unverified.",
+      "execution_qualification": "Complete saved accounting; consult the source version and controlled audit for execution provenance."
+    }
+  ],
+  "delivered": [
+    {
+      "key": "delivered_ct",
+      "label": "Delivered CT200 fold 0",
+      "short_label": "Delivered CT200 fold 0",
+      "checkpoint_description": "CT200 fold 0",
+      "modality": "CT",
+      "n": 56,
+      "reference": "Locked internal pancreas\u2013tumour union",
+      "nnunet": {
+        "mean_dice": 0.8429236333253224,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 9.151485193824625,
+        "hd95_defined_n": 56
+      },
+      "comparator": {
+        "mean_dice": 0.7863719753213733,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 7.582060919688634,
+        "hd95_defined_n": 56
+      },
+      "delta": 0.05655165800394899,
+      "paired_ci": [
+        0.033576342239398184,
+        0.0816154876229343
+      ],
+      "ci_kind": "conditional",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Original conditional group-paired bootstrap, fixed fitted models and observed cases/groups.",
+      "execution_qualification": "Checkpoint binding, editor date pin and evaluator packages verified. Actual execution-image digest absent from saved metadata. Kaggle GPU evaluation is separate from Windows CPU acceptance."
+    },
+    {
+      "key": "delivered_mri",
+      "label": "Delivered MRI baseline fold 1",
+      "short_label": "Delivered MRI baseline fold 1",
+      "checkpoint_description": "MRI baseline fold 1",
+      "modality": "MRI",
+      "n": 76,
+      "reference": "Locked internal T2 pancreas",
+      "nnunet": {
+        "mean_dice": 0.8266375394842361,
+        "empty": 0,
+        "nonempty_zero": 0,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 8.137939997314675,
+        "hd95_defined_n": 76
+      },
+      "comparator": {
+        "mean_dice": 0.3095653346207681,
+        "empty": 11,
+        "nonempty_zero": 1,
+        "technical_or_unattempted": 0,
+        "hd95_mean": 41.27409926307909,
+        "hd95_defined_n": 65
+      },
+      "delta": 0.517072204863468,
+      "paired_ci": [
+        0.4778501689539067,
+        0.5546626392425011
+      ],
+      "ci_kind": "conditional",
+      "scope_limits": "No pooled estimate, clinical validation, or verified patient/comparator-pretraining independence.",
+      "interval_scope": "Original conditional group-paired bootstrap, fixed fitted models and observed cases/groups.",
+      "execution_qualification": "Checkpoint binding, editor date pin and evaluator packages verified. Actual execution-image digest absent from saved metadata. Kaggle GPU evaluation is separate from Windows CPU acceptance."
+    }
+  ],
+  "cystx_views": [
+    {
+      "label": "Fixed 168-case sensitivity",
+      "n": 168,
+      "nnunet_mean": 0.8862362414996212,
+      "comparator_mean": 0.4310774091684396,
+      "delta": 0.45515883233118165,
+      "paired_ci": [
+        0.42534439099389504,
+        0.48355237582903476
+      ]
+    },
+    {
+      "label": "IU centre",
+      "n": 73,
+      "nnunet_mean": 0.896530206837252,
+      "comparator_mean": 0.4671248638335212,
+      "delta": 0.4294053430037309,
+      "paired_ci": [
+        0.38977208833170573,
+        0.46832050821060117
+      ]
+    },
+    {
+      "label": "EMC centre",
+      "n": 100,
+      "nnunet_mean": 0.8783569208760886,
+      "comparator_mean": 0.40526104423898784,
+      "delta": 0.47309587663710073,
+      "paired_ci": [
+        0.4354766775614025,
+        0.511103734020645
+      ]
+    }
+  ],
+  "ped_strata": [
+    {
+      "label": "Control",
+      "n": 28,
+      "nnunet_mean": 0.8080284828639297,
+      "comparator_mean": 0.37466890397333613,
+      "delta": 0.4333595788905935
+    },
+    {
+      "label": "Pancreatitis",
+      "n": 28,
+      "nnunet_mean": 0.6591582328357856,
+      "comparator_mean": 0.36302475842289894,
+      "delta": 0.2961334744128865
+    }
+  ],
+  "ct_reference_analysis": {
+    "recall": [
+      0.8322919994099574,
+      0.6983089393932715
+    ],
+    "precision": [
+      0.8258124746522584,
+      0.8758940558778341
+    ],
+    "amos_leave_one_out": [
+      -0.1502610122035226,
+      -0.1462349771115458
+    ],
+    "cptac_leave_one_out": [
+      0.04635990378520707,
+      0.06415886277315358
+    ]
+  },
+  "sources": [
+    {
+      "label": "AMOS CT paired CPU report (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-amos-ct260-qualified-report-cpu-20261101"
+    },
+    {
+      "label": "Cyst-X paired CPU report (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-cystx-qualified-report-cpu-20261027"
+    },
+    {
+      "label": "AMOS MRI paired CPU report (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-amos-mri-qualified-report-cpu-20261027"
+    },
+    {
+      "label": "AMOS MRI label-mapping check (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-amos-mri-label-mapping-cpu-20261103"
+    },
+    {
+      "label": "PedPanSeg nnU-Net v2 (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-pedpanseg56-mri-nnu-20261103"
+    },
+    {
+      "label": "PedPanSeg comparator v2 (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-pedpanseg56-mri-ts-20261103"
+    },
+    {
+      "label": "CPTAC nnU-Net (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-cptac42-ct-nnu-frozen-20261103"
+    },
+    {
+      "label": "CPTAC comparator (course access)",
+      "url": "https://www.kaggle.com/code/haleyyt/pansegai-cptac42-ct-ts-frozen-20261103"
+    },
+    {
+      "label": "Delivered CT fold-0 held-out run (course access)",
+      "url": "https://www.kaggle.com/code/haleyt04/pansegai-delivered-ct-fold0-locked56-20261104"
+    },
+    {
+      "label": "Delivered MRI fold-1 held-out run (course access)",
+      "url": "https://www.kaggle.com/code/haleyt04/pansegai-delivered-mri-fold1-locked76-20261104"
+    },
+    {
+      "label": "Versioned paired-score analysis code (repository access)",
+      "url": "https://github.sydney.edu.au/ltra0691/COMP3888_TH10_03_P35/blob/d00a5603a4a4da5c44e43b416777dbd98cffeca7/scripts/submission_evidence.py"
+    },
+    {
+      "label": "Versioned report figure renderer (repository access)",
+      "url": "https://github.sydney.edu.au/ltra0691/COMP3888_TH10_03_P35/blob/d00a5603a4a4da5c44e43b416777dbd98cffeca7/scripts/render_report_figures.py"
+    }
+  ]
+}

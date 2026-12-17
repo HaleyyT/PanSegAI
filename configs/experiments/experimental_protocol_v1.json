@@ -1,0 +1,12 @@
+{
+  "protocol_version": "pansegai_experimental_protocol_v1", "status": "APPROVED_DECISIONS_PENDING_INDEPENDENT_REVIEW",
+  "approval_record": "docs/private/PanSegAI_MSD_Primary_Cohort_Target_Split_Approval_v1.md",
+  "primary_target": {"version": "pansegai_pancreas_parenchyma_ct_v1", "status": "APPROVED_PRIMARY_CT_V1", "raw_labels_modified": false},
+  "development_dataset": {"name": "MSD_Task07", "modality": "CT", "role": "DEVELOPMENT_AND_LOCKED_INTERNAL_TEST"},
+  "external_test_dataset": {"name": "AMOS", "modality": "CT", "role": "CONDITIONAL_LOCKED_EXTERNAL_TEST", "performance_used_for_development": false},
+  "mri_policy": "SEPARATE_MODALITY_EXPERIMENT", "split_policy": {"unit": "case", "slice_level_allowed": false, "reference": "EXP-02", "status": "CANDIDATE_PENDING_INDEPENDENT_SIGNOFF", "eligible_primary_cases": 279, "development_cases": 223, "locked_internal_test_cases": 56, "development_folds": 3, "primary_stratifiers": ["pancreas_volume_tertile", "anisotropy_lte_3_vs_gt_3"]},
+  "duplicate_policy": {"group_id": "MSD_DUP_001", "required_before_freeze": true, "approved_primary_policy": "EXCLUDE_GROUP_PRIMARY", "version": "msd_dup_001_exclude_group_primary_v1"}, "evaluation_version": "evaluation_v1",
+  "independent_methodology_signoff": {"status": "PENDING", "required_before_frozen_v1": true},
+  "model_selection": {"primary": "development_cv_dice", "secondary": ["hd95_mm", "fold_consistency", "failure_behaviour"]},
+  "locked_test_policy": {"used_for_development": false, "ct_to_mri_claim": "MODALITY_SHIFT", "multicentre_claim_requires_site_provenance": true}
+}

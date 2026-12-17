@@ -1,0 +1,18 @@
+{
+  "binding_sha256": "cbbf108416cca32301bb0df7d0d2b3866051a4452c6b610342ec9aa11499af72",
+  "TotalSegmentator": "2.18.0",
+  "task_ids": {
+    "CT": [
+      291,
+      292,
+      293,
+      294,
+      295
+    ],
+    "MRI_T2": [
+      850,
+      851
+    ]
+  },
+  "pretraining_overlap": "UNKNOWN"
+}

@@ -1,0 +1,12 @@
+{
+  "prepared": "2026-10-15",
+  "archive": "PanSegAI_Team_Experiment_Pack_20261015.zip",
+  "archive_sha256": "ef019d55cb2b792d127bb367c07588439147052342a300887fb9961d53359a88",
+  "notebooks": 18,
+  "local_tests_passed": 93,
+  "gpu_training": "NOT_RUN",
+  "published_templates": 18,
+  "candidate_promotion": "NONE",
+  "evaluation_cutoff": "2026-10-20",
+  "notes": "Private starter access does not grant teammates access to the underlying inputs. Legacy CT Git field records baseline ancestry; payload inventories identify new source."
+}

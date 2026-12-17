@@ -1,0 +1,14 @@
+{
+  "config_version": "msd_task07_pancreas_tumour_union_ct_v1",
+  "status": "FROZEN_SECONDARY_TARGET_COMPARATOR",
+  "target_name": "pansegai_pancreas_tumour_union_ct_v1",
+  "mapping": {
+    "0": 0,
+    "1": 1,
+    "2": 1
+  },
+  "meaning": "Binary whole pancreatic foreground: the source pancreas and tumour/mass labels are merged into one foreground class.",
+  "raw_data_policy": "Apply this mapping only to a versioned derivative or at evaluation time. Do not edit raw MSD Task07 masks.",
+  "comparison_role": "Secondary target comparator. It is intentionally separate from the primary parenchyma-only CT target, so results must retain this target version in all manifests, run registry entries, and reports.",
+  "frozen_protocol_package": "data/kaggle_uploads/pansegai_msd_ct_tumour_merged_protocol_v1"
+}

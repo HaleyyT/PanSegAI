@@ -1,0 +1,27 @@
+[
+  {
+    "url": "https://www.kaggle.com/code/haleyyt/pansegai-ct-resolution-e1-fold-2",
+    "source_sha256": "f46c73836886e8bee76b04472adb220ce2c31ee84c056ff4a41957a59257ff4f",
+    "scope": "downloaded source review; slide results not independently recomputed here"
+  },
+  {
+    "url": "https://www.kaggle.com/code/haleyyt/pansegai-ct-foreground-sampling-e2-fold-2",
+    "source_sha256": "474b2a9d9efa416b59ca4f127fcf07f9d949adc98684c557aab1f2e0008bd11f",
+    "scope": "downloaded source review; slide results not independently recomputed here"
+  },
+  {
+    "url": "https://www.kaggle.com/code/haleyyt/pansegai-mri-z-acquisition-fold-2",
+    "source_sha256": "c0799c9fa83f1a83e9a547742129366054d3cd8b6e7611d8d0bda799c8c49ed7",
+    "scope": "downloaded source review; slide results not independently recomputed here"
+  },
+  {
+    "url": "https://www.kaggle.com/code/haleyyt/pansegai-mri-z-matched-control-fold-2",
+    "source_sha256": "e6cf41f9438cd3136739fb43d21f318e204b2cab27da0afe90ae0d7e513f9c16",
+    "scope": "downloaded source review; slide results not independently recomputed here"
+  },
+  {
+    "url": "https://www.kaggle.com/code/saimasadiabarat/pansegai-ct-blob-removal-postprocessing",
+    "source_sha256": "fc97a405978a437a49e7b556262441a141eea52bdd307edb4f05a2fbd8c96d23",
+    "scope": "downloaded source review; slide results not independently recomputed here"
+  }
+]

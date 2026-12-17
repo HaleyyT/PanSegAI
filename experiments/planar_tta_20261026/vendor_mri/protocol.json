@@ -1,0 +1,62 @@
+{
+  "experiment": "pansegai_mri_tta_planar_fold0_v1",
+  "status": "PROSPECTIVE_INFERENCE_ONLY_RESEARCH",
+  "registered_utc": "2026-10-26T03:01:26.094396+00:00",
+  "source_commit": "1fc37ff4c212b9d287754bc978d8772bbce2dd0b",
+  "fold": 0,
+  "validation_cases": 100,
+  "completed_epochs": 100,
+  "training_started": false,
+  "protected_cases_used": 0,
+  "control_axes": [
+    0,
+    1,
+    2
+  ],
+  "candidate_axes": [
+    1,
+    2
+  ],
+  "axis_definition": "Model coordinates after the frozen plans transpose; require unique coarse planned axis0 (>1.5 times both others), otherwise abort without an axis search. Native NIfTI axis names are not assumed.",
+  "candidate_change": "Only omit model-axis0 flips from test-time mirroring. Same exact trained checkpoint, DEV cases, native export, Gaussian weighting and tile step0.5; no cleanup. Recompute both arms in one pinned runtime.",
+  "hypothesis": "Reducing coarse-axis reflection averaging may reduce inference sensitivity in anisotropic volumes. This is a hypothesis; loss-study failures do not establish its cause or promise a gain.",
+  "clinical_claim": false,
+  "promotion": "Original per-modality screen retained; a pass requires separate confirmation on other development folds, then reviewed promotion. This late-cycle study does not revise a frozen release using protected outcomes.",
+  "selection_cutoff_policy": "The previous25October20:00Sydney planned freeze has passed. This is explicitly later research; no backdated registration or automatic demo promotion.",
+  "checkpoint_sha256": "4fea5a6e5dcf5cec301c00c304c51323997946eda771822d6e3d7a350c904408",
+  "checkpoint_path_suffix": "nnUNetTrainer_100epochs__nnUNetPlans__3d_fullres/fold_0/checkpoint_final.pth",
+  "trainer_name": "nnUNetTrainer_100epochs",
+  "validation_method_sha256": "2bd52ada76cd3185a9b5a35060e35e136131027cadad568b0682620bcfd4aedb",
+  "packages": {
+    "nnunetv2": "2.8.1",
+    "torch": "2.10.0+cu128",
+    "numpy": "2.0.2",
+    "scipy": "1.16.3",
+    "nibabel": "5.4.2",
+    "blosc2": "4.1.2",
+    "batchgenerators": "0.25.3",
+    "batchgeneratorsv2": "0.3.5",
+    "dynamic-network-architectures": "0.4.4",
+    "imagecodecs": "2026.3.6",
+    "acvl-utils": "0.2.6"
+  },
+  "anchor_hashes": {
+    "artifact_integrity.json": "7584881f8d2550cfd993b8bc53461e8e82f3aa14c53874c1b890363882db9b80",
+    "manifest.csv": "5ce5ba0a4b64a9fdd8cc88df7c1b6f182cd9c582a9ccaa18f0acb205cbdc3a97",
+    "dataset.json": "60b42a45d5254d7bd6b0159637cc6eada8582dbd7d46e4a48c28cdb568210f9b",
+    "mri_preprocessing_contract.json": "a4b21b4cb87afd8bb04ae015ab05d95fd8dd929b5b8e61c9bda8b5a0f4bfaa82",
+    "nnUNetPlans.json": "8362e8e814d1ff3b6a53a468fcd8476041bd6c15bb0fdf0512baa5445de63993",
+    "splits_final.json": "cf869a186dec1c5c577346499b7898ca2ba0fc5bb855fc7f72cfa23d25461287"
+  },
+  "gate_scope": "Original development screen retained unchanged; inference-only pilot, not clinical or external evidence.",
+  "promotion_gate": {
+    "mean_paired_dice_delta_min": 0.005,
+    "mean_recall_delta_min": -0.005,
+    "mean_precision_delta_min": -0.005,
+    "macro_source_dice_delta_min": 0.0,
+    "mean_hd95_increase_mm_max": 1.0,
+    "any_source_mean_dice_delta_min": -0.02,
+    "additional_empty_predictions_max": 0,
+    "complete_pairs_required": 100
+  }
+}

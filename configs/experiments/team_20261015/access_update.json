@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-15 Australia/Sydney",
+  "authority": "Ansh explicitly requested public access and reconfirmed after baseline disclosure review",
+  "public_starters_verified": 18,
+  "starter_visibility_only": "Source unchanged; EXECUTE remains False, GPU/Internet disabled, no image arrays/masks/weights or attached data",
+  "public_CT_baseline": {
+    "url": "https://www.kaggle.com/code/anshg1/03-evaluate",
+    "is_private": false,
+    "version": 1,
+    "original_run_preserved": true,
+    "outputs": 246,
+    "scope": "development-only predictions/checkpoints/metrics/logs and source"
+  },
+  "public_required_CT_datasets": [
+    "haleyyt/nnu-net-msd-task07-merged-preprocessing-output",
+    "haleyyt/pansegai-msd-devonly-union-v1"
+  ],
+  "public_MRI_upstream_datasets": [
+    "haleyyt/pansegai-mri-t2-development-source-v1",
+    "haleyyt/pansegai-mri-t2-frozen-protocol-v1",
+    "haleyyt/pansegai-mri-t2-source-fingerprints-v1",
+    "haleyyt/pansegai-mri-t2-workflow-code-v2"
+  ],
+  "remaining_owner_action": {
+    "owner": "haleyyt",
+    "url": "https://www.kaggle.com/code/haleyyt/pansegai-mri-t2-protocol-preprocessing",
+    "is_private": true,
+    "current_version": 3,
+    "action": "Share \u2192 Public \u2192 Save on current completed notebook/output; preserve existing version/output, no rerun needed"
+  },
+  "not_needed_for_these_experiments": [
+    "Changing visibility of the CT baseline training ancestors",
+    "Publishing SB05 control/candidate artifacts",
+    "Publishing locked CT/MRI images or the AMOS frozen package"
+  ],
+  "already_shared_archive": "Original team archive remains unchanged; same notebook IDs and links; published public starters now version3 with unchanged experiment source."
+}

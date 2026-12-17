@@ -1,0 +1,27 @@
+{
+  "target_version": "pansegai_mri_pancreas_organ_t2_candidate_v1",
+  "status": "READY_FOR_TEAM_FREEZE",
+  "scope": "PanSegData T2 MRI source-defined binary pancreas-organ target",
+  "mapping": {
+    "0": 0,
+    "1": 1
+  },
+  "labels": {
+    "background": 0,
+    "pancreas": 1
+  },
+  "semantic_definition": "Foreground is the single pancreas mask supplied by PanSegData. The source paper states that radiologists manually segmented the pancreas and a senior radiologist checked the annotations. It does not state whether tumour or cyst voxels were included in or excluded from the pancreas foreground.",
+  "disease_context": "The source cohort includes participants referred for pancreatic cystic lesions and suspected pancreatic adenocarcinoma.",
+  "compatibility": {
+    "msd_task07_primary_ct": "NOT_EQUIVALENT: PanSegAI CT v1 maps MSD tumour label 2 to background, whereas PanSegData supplies one source-defined pancreas foreground with undocumented pathology-boundary treatment.",
+    "amos_pancreas": "CONDITIONALLY_COMPARABLE_AS_ORGAN_PANCREAS_ONLY: requires AMOS modality/sequence eligibility and source-specific audit; do not assume identical pathology-boundary conventions.",
+    "pooled_ct_mri_training": "PROHIBITED_WITHOUT_PROSPECTIVE_PROTOCOL_AMENDMENT"
+  },
+  "evidence": [
+    "https://arxiv.org/html/2405.12367#S3.SS3",
+    "reports/data_audit/pansegdata_t2/dataset_summary_v1.json",
+    "reports/data_audit/pansegdata_t2/independent_review/SCRUM119_MRI_Independent_Readiness_Report_v1.md"
+  ],
+  "formal_use": "Blocked until the team explicitly freezes this source-defined target and completes the remaining formal readiness gates.",
+  "smoke_use": "Allowed only for a clearly labelled technical smoke run; never formal evidence."
+}

@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pansegai"
+version = "0.3.8"
+description = "Pancreas segmentation tooling for the COMP3888 PanSegAI project."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "PanSegAI contributors" }]
+dependencies = [
+    "rich>=13,<16",
+    "questionary>=2,<3",
+    "matplotlib>=3.8",
+    "nibabel>=5.2",
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "scikit-image>=0.24,<1",
+]
+
+[project.scripts]
+pansegai = "pansegai.cli.entrypoint:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "httpx>=0.27,<1",
+]
+inference = [
+    "TotalSegmentator==2.18.0",
+]
+nnunet = [
+    "nnunetv2==2.8.1",
+]
+web = [
+    "fastapi>=0.115,<1",
+    "python-multipart>=0.0.20",
+    "uvicorn>=0.34,<1",
+    "scikit-image==0.26.0",
+]
+visualization = ["scikit-image==0.26.0"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src"]
+addopts = "-ra"
+markers = [
+    "unit: isolated component checks (tests/unit)",
+    "integration: multiple real components or IO boundaries",
+    "regression: previously observed failure contracts",
+    "acceptance: synthetic client-facing acceptance contracts, not clinical approval",
+    "ml_smoke: tiny synthetic CPU model execution, not trained-model accuracy",
+    "controlled_assets: original private package/fixture identities required; absent from public source",
+    "gpu: requires GPU hardware or GPU-specific dependencies",
+    "slow: takes substantially longer than the normal test suite",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["pansegai", "scripts.client_demo.bundle_setup", "scripts.client_demo.client_start", "scripts.client_demo.docker_build", "scripts.client_demo.setup_client", "scripts.client_demo.acceptance"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

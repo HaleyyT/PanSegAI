@@ -1,0 +1,19 @@
+# Allowlist the build context: never send local datasets, results, secrets or Git.
+**
+!Dockerfile
+!pyproject.toml
+!setup.py
+!MANIFEST.in
+!README.md
+!src/
+!src/**
+!prototype/
+!prototype/*.html
+!prototype/*.css
+!prototype/*.js
+!prototype/assets/
+!prototype/assets/*.png
+!requirements/
+!requirements/*.txt
+**/__pycache__/**
+**/*.pyc

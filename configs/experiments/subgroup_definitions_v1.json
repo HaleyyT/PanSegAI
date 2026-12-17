@@ -1,0 +1,32 @@
+{
+  "version": "msd_ct_subgroup_definitions_v1",
+  "status": "PRE_SPECIFIED_FOR_FEASIBILITY_REVIEW",
+  "minimum_independent_units_per_partition": 10,
+  "definitions": [
+    {
+      "id": "high_anisotropy",
+      "field": "anisotropy",
+      "operator": ">",
+      "threshold": 3.0,
+      "rationale": "The audit and provisional splitter already use anisotropy > 3.0 as an acquisition-resolution covariate."
+    },
+    {
+      "id": "small_foreground_volume",
+      "field": "foreground_volume_cm3",
+      "operator": "<=",
+      "threshold": 50.0,
+      "rationale": "Small foreground support can make pancreas boundaries more sensitive to partial-volume and class-imbalance effects; this is a descriptive audit threshold, not a clinical phenotype."
+    },
+    {
+      "id": "high_tumour_burden",
+      "field": "tumour_volume_cm3",
+      "operator": ">=",
+      "threshold": 20.0,
+      "rationale": "Larger tumour burden can distort pancreatic anatomy and was requested as a prospective difficult-case dimension."
+    }
+  ],
+  "qualitative_only_dimensions": [
+    "pancreatic_head_or_tail_failure: no validated automatic regional partition currently exists",
+    "head_duodenum_boundary_confusion: inspect only in rule-based overlays"
+  ]
+}

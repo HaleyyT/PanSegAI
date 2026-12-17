@@ -1,0 +1,67 @@
+{
+  "scope": "Private academic course assessment. Preserve original notices and cohort roles.",
+  "source_commit": "0c055118601dd16bf6187965892cd17c2cfe95ea",
+  "windows_model_asset_carrier": {
+    "file_name": "PanSegAI_Windows_Assets_20261101_v1.zip",
+    "bytes": 2254829632,
+    "sha256": "cf2c9dc0c6dc0cb1a512e4ce6e7380c5af97c393e11bf5056793448372221031",
+    "placement": "software/PanSegAI_Windows_Assets_20261101_v1.zip"
+  },
+  "windows_examples": {
+    "file_name": "PanSegAI_Windows_Examples_build6.zip",
+    "bytes": 63867872,
+    "sha256": "8da2cd549290e981a81608cc15e3077960196dd887df9374c17e72f3dd4be43e",
+    "extract_into": "software/",
+    "files": {
+      "examples/ct-heldout/reference.nii.gz": {
+        "bytes": 34794,
+        "sha256": "c23328f95bc048c3d49c31b8b52edd232a741781c8a56763c94674595736e67d"
+      },
+      "examples/ct-heldout/scan.nii.gz": {
+        "bytes": 33723794,
+        "sha256": "104024672d8ae993905621573425073f76a1fd58d1b67a902e98e849e358f057"
+      },
+      "examples/ct/reference.nii.gz": {
+        "bytes": 28901,
+        "sha256": "d829c1d6eb62e7a73b0207bc4d82703b327fb6e320ba2697b33e32eb95798e12"
+      },
+      "examples/ct/scan.nii.gz": {
+        "bytes": 24519957,
+        "sha256": "10bb6452e7983eddf31ada895a88f9897bf257e38d000dca25c1328b53d86566"
+      },
+      "examples/mri-heldout/reference.nii": {
+        "bytes": 5939552,
+        "sha256": "e85891d0cf4fb83027f10c37814cc5da84207ab32fd8db2cf6645dfe6b00cfc9"
+      },
+      "examples/mri-heldout/scan.nii": {
+        "bytes": 5939552,
+        "sha256": "6d9593818839662f50db3097481ea62e376e14bcd87a550c7124dc173f4f2ed1"
+      },
+      "examples/mri/reference.nii.gz": {
+        "bytes": 3124,
+        "sha256": "44e9e4b8bd4d6b803333c3a0ab386f7faa4b80bcda13661cbba3996e7ff4c2ce"
+      },
+      "examples/mri/scan.nii.gz": {
+        "bytes": 1424621,
+        "sha256": "b68ae84bda85cb2d39506c792e3e068f48630286c9ef804f11916fadc5f7d665"
+      },
+      "examples/uncertain/scan.nii.gz": {
+        "bytes": 1424621,
+        "sha256": "b68ae84bda85cb2d39506c792e3e068f48630286c9ef804f11916fadc5f7d665"
+      }
+    }
+  },
+  "optional_legacy_preview_fixtures": {
+    "scope": "Optional bundled review preview. Restore only from the original tagged source if authorised.",
+    "files": {
+      "prototype/assets/ct_scan.nii.gz": {
+        "bytes": 1521110,
+        "sha256": "6c723bb2413cb069b4c982af20801b1d5fb9c8c6622612ea2752ad9d39f754f6"
+      },
+      "prototype/assets/pancreas_mask.nii.gz": {
+        "bytes": 6829,
+        "sha256": "5bd220030a3997f09fb8b7e71c69b4eb8a418ce24f0178ebfeae68534dfaaecd"
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "policy_version": "pansegai_leakage_external_test_policy_v1",
+  "status": "READY_FOR_INDEPENDENT_REVIEW",
+  "statistical_unit": "case_or_approved_duplicate_group",
+  "development_data": {
+    "permitted_cohort": "MSD_Task07_CT_development_only",
+    "permitted_decisions": [
+      "preprocessing_design",
+      "architecture_selection",
+      "augmentation_selection",
+      "loss_selection",
+      "hyperparameter_selection",
+      "checkpoint_selection",
+      "candidate_intervention_selection"
+    ]
+  },
+  "locked_internal_test": {
+    "access_condition": "candidate_and_protocol_frozen",
+    "permitted_use": ["one_final_confirmation_evaluation", "pre_registered_sensitivity_analysis"],
+    "prohibited_decisions": [
+      "preprocessing_design",
+      "architecture_selection",
+      "augmentation_selection",
+      "loss_selection",
+      "hyperparameter_selection",
+      "checkpoint_selection",
+      "case_exclusion",
+      "candidate_intervention_selection",
+      "debugging"
+    ]
+  },
+  "external_ct_test": {
+    "access_condition": "eligibility_target_compatibility_candidate_and_protocol_frozen",
+    "permitted_use": ["one_final_external_evaluation", "pre_registered_sensitivity_analysis"],
+    "prohibited_decisions": [
+      "development_cv",
+      "preprocessing_design",
+      "architecture_selection",
+      "augmentation_selection",
+      "loss_selection",
+      "hyperparameter_selection",
+      "checkpoint_selection",
+      "case_exclusion",
+      "candidate_intervention_selection",
+      "debugging"
+    ]
+  },
+  "leakage_controls": {
+    "slice_level_splitting_allowed": false,
+    "duplicate_group_must_remain_together": true,
+    "external_cases_allowed_in_development": false,
+    "prediction_reference_grid_must_match": true,
+    "oof_prediction_must_come_from_held_out_fold": true,
+    "source_hashes_required": true,
+    "run_registry_required": true
+  },
+  "deviation_policy": {
+    "required_fields": ["date", "actor", "affected_cases_or_runs", "reason", "approval", "locked_data_exposed", "interpretive_impact"],
+    "locked_data_exposure_action": "record immediately; stop tuning; assess whether the affected result can remain a confirmatory claim"
+  },
+  "review": {
+    "required_reviewer_role": "independent methodology reviewer",
+    "reviewer": "Vickie",
+    "required_outcomes": ["PASS", "PASS_WITH_ACTIONS", "BLOCKED"]
+  }
+}

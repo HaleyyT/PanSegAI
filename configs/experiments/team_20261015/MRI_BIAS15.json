@@ -1,0 +1,71 @@
+{
+  "experiment": "pansegai_team_mri_bias15_v1",
+  "status": "REGISTERED_BEFORE_TRAINING",
+  "fold": 0,
+  "epochs": 100,
+  "seed": 20261010,
+  "train_cases": 200,
+  "validation_cases": 100,
+  "compile": false,
+  "augmentation_workers": 2,
+  "checkpoint_rule": "final",
+  "inference_tta": true,
+  "postprocessing": "none",
+  "nnunet_version": "2.8.1",
+  "training_source_guard": {
+    "get_dataloaders": "5f59e2b907cfa2d1eb1e77ab2a5b8893161e7af8567fc5669c62a4810334899e",
+    "data_loader_init": "301499eed493c9fdb4ecd793f0598c4a781170f4eb68cc8c2a7d4a467e9f6890",
+    "get_indices": "5364e15dd0a2ad39a353a010d1c19ffc7b4d392ea272236f05607a15f8295cc0"
+  },
+  "anchor_hashes": {
+    "artifact_integrity.json": "7584881f8d2550cfd993b8bc53461e8e82f3aa14c53874c1b890363882db9b80",
+    "manifest.csv": "5ce5ba0a4b64a9fdd8cc88df7c1b6f182cd9c582a9ccaa18f0acb205cbdc3a97",
+    "dataset.json": "60b42a45d5254d7bd6b0159637cc6eada8582dbd7d46e4a48c28cdb568210f9b",
+    "mri_preprocessing_contract.json": "a4b21b4cb87afd8bb04ae015ab05d95fd8dd929b5b8e61c9bda8b5a0f4bfaa82",
+    "nnUNetPlans.json": "8362e8e814d1ff3b6a53a468fcd8476041bd6c15bb0fdf0512baa5445de63993",
+    "splits_final.json": "cf869a186dec1c5c577346499b7898ca2ba0fc5bb855fc7f72cfa23d25461287"
+  },
+  "promotion_gate": {
+    "mean_paired_dice_delta_min": 0.005,
+    "mean_recall_delta_min": -0.005,
+    "mean_precision_delta_min": -0.005,
+    "macro_source_dice_delta_min": 0.0,
+    "mean_hd95_increase_mm_max": 1.0,
+    "any_source_mean_dice_delta_min": -0.02,
+    "additional_empty_predictions_max": 0,
+    "complete_pairs_required": 100
+  },
+  "gate_scope": "Prospective pragmatic development-screening criteria, not significance or clinical thresholds; advance to replication only.",
+  "pending_flags_retained": [
+    "MCF_0071",
+    "MCF_0168",
+    "AHN_0001"
+  ],
+  "external_locked_used": 0,
+  "historical_baseline_is_matched_control": false,
+  "owner": "Ulzi",
+  "registered": "2026-10-15",
+  "hypothesis": "Test intensity inhomogeneity robustness; distinct from Haley\u2019s through-plane resolution operator.",
+  "candidate_change": "Smooth multiplicative intensity field, gain 0.85\u20131.15 on 30% of patches",
+  "clinical_claim": false,
+  "priority": "PRIMARY",
+  "replication_requirement": "Freeze exact intervention and test folds 1 and 2 before promotion; known development folds, not independent external confirmation",
+  "selection_cutoff": "2026-10-20",
+  "run_result_status": "NOT_RUN",
+  "sampling": "uniform unchanged",
+  "bias_definition": "Same bounded field construction as the negative CT LC15 pilot, tested here on MRI; image only after upstream transforms, not a validated acquisition or scanner simulator. CT negative result retained.",
+  "implementation_ancestry": "Repaired MRI matched-control/local-input harness; source sampling is not enabled",
+  "source_repository_commit_scope": "Inherited CT field identifies baseline code ancestry only; new-source identity is the full script inventory, protocol hash, embedded archive hash and executed Kaggle version.",
+  "limits": [
+    "One fold and one seed is exploratory development selection, not an improved release or independent centre validation.",
+    "All six pilot attempts and previous negative studies remain in the record; no retrospective thresholds or cherry-picked checkpoints.",
+    "No published labels are edited or selectively excluded; no locked or external data used.",
+    "Existing augmentations, sampling, initialization and budget are fixed except the explicitly named intervention.",
+    "Worker randomness prevents a bitwise training reproducibility claim.",
+    "A known loss/augmentation technique is not by itself a novel algorithm."
+  ],
+  "sources": [
+    "https://github.com/MIC-DKFZ/nnUNet/blob/master/documentation/extending_nnunet.md",
+    "https://monai.readthedocs.io/en/stable/transforms.html"
+  ]
+}
