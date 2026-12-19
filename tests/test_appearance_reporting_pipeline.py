@@ -164,6 +164,8 @@ def test_repair_is_nonexecuting_and_has_only_quick_save_authority():
 
 
 def test_authorised_rerun_enables_only_the_reviewed_mri_one_case_repair():
+    if not (Path(__file__).resolve().parents[1] / 'scripts/submit_appearance_smoke.py').exists():
+        pytest.skip("Requires a private capstone fixture or operational script")
     import quicksave_mri_appearance_repair as repair
     import rerun_mri_appearance_smoke as rerun
     from prepare_appearance_kaggle import configuration

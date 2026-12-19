@@ -19,7 +19,7 @@ def test_saves_nifti_mask_and_overlay_in_same_folder(monkeypatch: pytest.MonkeyP
     status = _run(monkeypatch, ["", "1", "", str(tmp_path), "", "n", "n"])
 
     assert (status == 0)
-    assert nib.load(tmp_path / "pancreas_mask.nii.gz").shape == (192, 192, 40)
+    assert nib.load(tmp_path / "pancreas_mask.nii.gz").shape == (64, 64, 40)
     assert (tmp_path / "visualisation_scan_mask_overlay_axial_19.png").is_file()
     assert "isn't connected" in capsys.readouterr().out
 
@@ -40,8 +40,8 @@ def test_saves_several_visualisations(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert (status == 0)
     assert sorted(path.name for path in tmp_path.iterdir()) == [
         "pancreas_mask.nii.gz",
-        "visualisation_mask_coronal_95.png",
-        "visualisation_scan_mask_overlay_coronal_95.png",
+        "visualisation_mask_coronal_31.png",
+        "visualisation_scan_mask_overlay_coronal_31.png",
     ]
 
 

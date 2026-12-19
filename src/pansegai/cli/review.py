@@ -6,7 +6,7 @@ save visualisations of it. The scan is genuinely validated (real
 existence/format checks via `pansegai.visualization.slices`).
 
 Live automatic segmentation isn't connected in this build, so the
-"generated" mask and its pictures come from the bundled sample pair in
+"generated" mask and its pictures come from the bundled synthetic pair in
 `prototype/assets` rather than being computed from your file. This is
 stated plainly when the mask is generated, once.
 """
@@ -132,7 +132,7 @@ def load_scan_step() -> tuple[object, np.ndarray]:
 def generate_mask_step() -> None:
     print("\nGenerating pancreas mask...")
     print("Live segmentation isn't connected in this build — the mask is a")
-    print("representative sample result, not one computed from your scan.")
+    print("synthetic sample result, not one computed from your scan.")
 
 
 def choose_axis() -> str:

@@ -52,6 +52,8 @@ def test_keep_difficult_with_flags():
 
 
 def test_actual_cohort_counts_and_nyu_retention():
+    if not (Path(__file__).resolve().parents[1] / 'reports/data_audit/pansegdata_t2/case_audit_v1.csv').exists():
+        pytest.skip("Requires a private capstone fixture or operational script")
     base = ROOT / "reports/data_audit/pansegdata_t2"
     audit = read_rows(base / "case_audit_v1.csv")
     screening = read_rows(base / "ai_qc_review_v1/final_decisions/cohort_qc_dispositions_v1.csv")

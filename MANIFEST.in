@@ -2,15 +2,9 @@ include prototype/live.html prototype/live.css prototype/live.js
 include prototype/surface.js prototype/surface.css prototype/surface-panel.html
 include prototype/report.js prototype/report.css prototype/report-panel.html
 recursive-include prototype/assets *.png
-include docs/deployment/client_cli.md
-include docs/deployment/3d_mask_viewer.md
-include docs/deployment/mri_cpu_client_demo.md
-include docs/deployment/client_dod_audit_20261028.md
-include CLIENT_START_HERE.md run_client.py
+include run_client.py scripts/make_synthetic_demo.py
 include requirements/client-cpu.txt
 recursive-include scripts/client_demo *.py
-recursive-include scripts/client_demo *.md
 include scripts/build_client_demo.py
-include docs/deployment/clean_install_walkthrough.md
 
 recursive-include prototype/assets *.nii.gz

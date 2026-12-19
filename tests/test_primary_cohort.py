@@ -19,6 +19,8 @@ def _csv(path: Path):
 
 
 def test_approved_primary_cohort_and_split_candidate_are_complete_and_deterministic():
+    if not (Path(__file__).resolve().parents[1] / 'reports/data_audit/msd_task07/case_metadata.csv').exists():
+        pytest.skip("Requires a private capstone fixture or operational script")
     audit = ROOT / "reports/data_audit/msd_task07"
     policy = json.loads((ROOT / "configs/data/msd_duplicate_primary_policy_v1.json").read_text())
     targets = json.loads((ROOT / "configs/labels/pansegai_targets.json").read_text())
@@ -38,6 +40,8 @@ def test_approved_primary_cohort_and_split_candidate_are_complete_and_determinis
 
 
 def test_primary_cohort_requires_the_closed_qc_review_ledger():
+    if not (Path(__file__).resolve().parents[1] / 'reports/data_audit/msd_task07/case_metadata.csv').exists():
+        pytest.skip("Requires a private capstone fixture or operational script")
     """An omitted, duplicate, or empty QC ledger must never imply approval."""
     audit = ROOT / "reports/data_audit/msd_task07"
     policy = json.loads((ROOT / "configs/data/msd_duplicate_primary_policy_v1.json").read_text())

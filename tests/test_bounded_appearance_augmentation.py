@@ -191,6 +191,8 @@ def test_saved_smoke_activation_is_explicit_and_full_is_prohibited():
 
 
 def test_official_quota_snapshot_retains_days():
+    if not (Path(__file__).resolve().parents[1] / 'scripts/submit_appearance_smoke.py').exists():
+        pytest.skip("Requires a private capstone fixture or operational script")
     from datetime import timedelta
     from types import SimpleNamespace
     import submit_appearance_smoke as submit
